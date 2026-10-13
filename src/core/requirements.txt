@@ -1,0 +1,5 @@
+# plcbridge-core dependencies (Linux)
+snap7>=1.2          # S7comm client (wraps the snap7 C library)
+pymodbus>=3.6       # Modbus TCP client
+paho-mqtt>=1.6      # MQTT bridge + Home Assistant discovery
+PyYAML>=6.0
