@@ -1,0 +1,45 @@
+<script type="text/javascript">
+  RED.nodes.registerType('plcbridge-out', {
+    category: 'PLC-Bridge',
+    color: '#008a9e',
+    defaults: {
+      name: { value: '' },
+      broker: { type: 'mqtt-broker', required: true },
+      device: { value: '', required: true },
+      register: { value: '', required: true }
+    },
+    inputs: 1,
+    outputs: 0,
+    icon: 'bridge.png',
+    align: 'right',
+    label: function () {
+      return this.name || (this.device ? this.device + '/' + this.register : 'plcbridge-out');
+    }
+  });
+</script>
+
+<script type="text/html" data-template-name="plcbridge-out">
+  <div class="form-row">
+    <label for="node-input-name"><i class="fa fa-tag"></i> Name</label>
+    <input type="text" id="node-input-name">
+  </div>
+  <div class="form-row">
+    <label for="node-input-broker"><i class="fa fa-server"></i> Broker</label>
+    <input type="text" id="node-input-broker">
+  </div>
+  <div class="form-row">
+    <label for="node-input-device"><i class="fa fa-microchip"></i> Device ID</label>
+    <input type="text" id="node-input-device" placeholder="logo_0ba8">
+  </div>
+  <div class="form-row">
+    <label for="node-input-register"><i class="fa fa-list"></i> Register</label>
+    <input type="text" id="node-input-register" placeholder="Q1">
+  </div>
+</script>
+
+<script type="text/html" data-help-name="plcbridge-out">
+  <p>Write a value to a PLC register through the plcbridge MQTT bridge.</p>
+  <p>Publishes <code>msg.payload</code> to
+     <code>plcbridge/&lt;device&gt;/set/&lt;register&gt;</code>. The register must be
+     marked <code>writeable</code> in the bridge configuration.</p>
+</script>

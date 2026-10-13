@@ -1,0 +1,26 @@
+# Maintainer: PLC-Bridge Project <dev@plcbridge.local>
+pkgname=plcbridge
+pkgver=0.1.0
+pkgrel=1
+pkgdesc="Open S7/Modbus-to-MQTT bridge with Home Assistant & Node-RED integration (Siemens TIA/Step7 alternative)"
+arch=(any)
+url="https://github.com/plcbridge/plcbridge"
+license=(MIT)
+depends=(python python-yaml python-paho-mqtt python-pymodbus)
+makedepends=()
+source=("$pkgname-$pkgver.tar.gz::$url/archive/v$pkgver.tar.gz")
+sha256sums=(SKIP)
+
+package() {
+  cd "$pkgname-$pkgver"
+  install -Dm755 src/core/plcbridge/cli.py "$pkgdir/usr/lib/plcbridge/plcbridge/cli.py"
+  cp -r src/core/plcbridge/*.py "$pkgdir/usr/lib/plcbridge/plcbridge/"
+  install -Dm644 packaging/plcbridge.service \
+    "$pkgdir/usr/lib/systemd/system/plcbridge.service"
+  install -Dm644 packaging/plcbridge.example.yaml \
+    "$pkgdir/etc/plcbridge/plcbridge.yaml.example"
+  install -d "$pkgdir/usr/share/node-red/plcbridge"
+  cp src/nodered/package.json "$pkgdir/usr/share/node-red/plcbridge/"
+  install -d "$pkgdir/usr/share/hass-custom-components/plcbridge"
+  cp src/hass/custom_components/plcbridge/* "$pkgdir/usr/share/hass-custom-components/plcbridge/"
+}
