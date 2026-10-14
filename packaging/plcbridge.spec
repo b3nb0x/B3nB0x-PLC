@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        0.1.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -172,6 +172,16 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 0.1.0-4
+- Added Home Assistant config import (plcbridge import-ha)
+- Added Controll_Logo project converter (plcbridge convert-logo)
+- Added LOGO!/Modbus/S7 network discovery (plcbridge discover)
+- Added ha_import.py module for HA YAML to PLC-Bridge conversion
+- Added logo_discovery.py module for network scanning
+- Supports Controll_Logo fragment YAML files
+- Auto-detects LOGO! devices (port 510)
+- 11 new tests for HA import functionality
+
 * Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 0.1.0-3
 - Added quickstart/welcome commands to CLI
 - Added QUICKSTART.md documentation
