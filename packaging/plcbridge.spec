@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -135,8 +135,11 @@ if [ ! -f /etc/plcbridge/plcbridge.yaml ]; then
     echo "Created default config at /etc/plcbridge/plcbridge.yaml"
 fi
 
-# Fix permissions
+# Fix permissions - WICHTIG für Web Dashboard!
 chown -R plcbridge:plcbridge /var/lib/plcbridge 2>/dev/null || true
+chown -R plcbridge:plcbridge /etc/plcbridge 2>/dev/null || true
+chmod 755 /etc/plcbridge
+chmod 644 /etc/plcbridge/*.yaml /etc/plcbridge/*.json 2>/dev/null || true
 
 # Reload systemd
 systemctl daemon-reload >/dev/null 2>&1 || true
@@ -218,6 +221,13 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-6
+- Fixed: Permission denied error in plcbridge-web service
+- /etc/plcbridge/ now owned by plcbridge user (was root)
+- modules.json now writable by service user
+- Web Dashboard service starts correctly again
+- Added proper permissions in %post section
+
 * Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-5
 - Added automatic port conflict resolution
 - New functions: find_free_port(), is_port_available()
