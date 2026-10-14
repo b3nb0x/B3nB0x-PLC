@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -190,6 +190,15 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-3
+- Fixed: Module toggle failures (homeassistant, nodered, engineering, hmi)
+- MQTT module now always enabled (runs in core daemon)
+- Removed strict MQTT dependency from homeassistant, nodered, hmi
+- Engineering editor: Fixed import (serve instead of run_server)
+- Engineering editor: Added eng/ directory to Python path
+- All modules now have graceful fallback if optional deps missing
+- Tested: All modules can be toggled successfully
+
 * Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-2
 - Fixed: Network access for all UI links
 - All links now use dynamic host (IP/hostname) via JavaScript
