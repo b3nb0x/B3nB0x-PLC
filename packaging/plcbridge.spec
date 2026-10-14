@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        0.1.0
-Release:        8%{?dist}
+Release:        9%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -190,6 +190,34 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 0.1.0-9
+- v0.7.0: FBD Editor, Simulator Pro, Trace/Record
+- FBD Editor (fbd_editor.py):
+  * SVG-based Function Block Diagram editor (IEC 61131-3)
+  * 27 block types: logic, math, compare, select, convert, limit, timer, counter
+  * Drag & drop from palette
+  * Pin connections with wires
+  * Export to Structured Text (ST)
+  * Inspired by Beremiz (no code copied!)
+- Simulator Pro (simulator_pro.py):
+  * Extended Soft-PLC with S7-PLCSIM-like features
+  * S7-1200/1500/300/400, LOGO! simulation
+  * Integrated webserver (like real PLCs on port 8080)
+  * I/O simulation (force inputs, monitor outputs)
+  * Real-time cycle simulation
+  * ST program execution
+- Trace/Record (trace_record.py):
+  * Time-series data recording
+  * Configurable sample rate (10ms - 1s)
+  * Trigger modes: manual, rising, falling, above, below
+  * Pre/post-trigger buffering
+  * SVG chart visualization
+  * CSV/JSON export
+  * SQLite persistence (optional)
+  * Inspired by InfluxDB + Grafana (no code copied!)
+- GitHub Research: OpenPLC, Beremiz, InfluxDB, Grafana, RapidScada
+- 12 new tests for v0.7.0 features (111 total)
+
 * Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 0.1.0-8
 - TIA Portal Alternative Features (Steps 1-4):
   Step 1: Project Management UI (project_ui.py)

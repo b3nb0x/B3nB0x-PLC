@@ -1106,6 +1106,24 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 diag = get_diagnostics()
                 self._send_html(get_online_diag_html(diag))
                 return
+            
+            # FBD Editor (v0.7.0)
+            if path == "/fbd":
+                from .fbd_editor import get_fbd_editor_html
+                self._send_html(get_fbd_editor_html())
+                return
+            
+            # Simulator Pro (v0.7.0)
+            if path == "/simulator":
+                from .simulator_pro import get_simulator_html
+                self._send_html(get_simulator_html())
+                return
+            
+            # Trace/Record (v0.7.0)
+            if path == "/trace":
+                from .trace_record import get_trace_html
+                self._send_html(get_trace_html())
+                return
 
             # Modules page (same as dashboard for now)
             if path == "/modules":
@@ -1175,6 +1193,27 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 status, data = handle_online_api(path, "GET", {}, diag)
                 self._send_json(data, status)
                 return
+            
+            # API: FBD library (v0.7.0)
+            if path == "/api/fbd/library":
+                from .fbd_editor import handle_fbd_api
+                status, data = handle_fbd_api(path, "GET", {})
+                self._send_json(data, status)
+                return
+            
+            # API: Simulator status (v0.7.0)
+            if path == "/api/simulator/status":
+                from .simulator_pro import handle_simulator_api
+                status, data = handle_simulator_api(path, "GET", {})
+                self._send_json(data, status)
+                return
+            
+            # API: Trace sessions (v0.7.0)
+            if path.startswith("/api/trace"):
+                from .trace_record import handle_trace_api
+                status, data = handle_trace_api(path, "GET", {})
+                self._send_json(data, status)
+                return
 
             # API: Module info
             if path.startswith("/api/modules/"):
@@ -1233,6 +1272,30 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 diag = get_diagnostics()
                 body = self._read_body()
                 status, data = handle_online_api(path, "POST", body, diag)
+                self._send_json(data, status)
+                return
+            
+            # FBD Editor API (v0.7.0)
+            if path.startswith("/api/fbd"):
+                from .fbd_editor import handle_fbd_api
+                body = self._read_body()
+                status, data = handle_fbd_api(path, "POST", body)
+                self._send_json(data, status)
+                return
+            
+            # Simulator Pro API (v0.7.0)
+            if path.startswith("/api/simulator"):
+                from .simulator_pro import handle_simulator_api
+                body = self._read_body()
+                status, data = handle_simulator_api(path, "POST", body)
+                self._send_json(data, status)
+                return
+            
+            # Trace/Record API (v0.7.0)
+            if path.startswith("/api/trace"):
+                from .trace_record import handle_trace_api
+                body = self._read_body()
+                status, data = handle_trace_api(path, "POST", body)
                 self._send_json(data, status)
                 return
 
