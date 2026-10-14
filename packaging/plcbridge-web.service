@@ -1,0 +1,27 @@
+[Unit]
+Description=PLC-Bridge Web Dashboard
+Documentation=https://github.com/b3n-secu/plcbridge
+After=network.target plcbridge.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=plcbridge
+Group=plcbridge
+ExecStart=/usr/bin/plcbridge-web --host 0.0.0.0 --port 8090
+Restart=always
+RestartSec=5
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/plcbridge /etc/plcbridge
+
+# Environment
+Environment=PYTHONPATH=/usr/lib/plcbridge/python
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
