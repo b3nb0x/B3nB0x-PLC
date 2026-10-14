@@ -72,7 +72,7 @@ sudo dnf remove plcbridge      # stoppt & deaktiviert den Service (preun)
 ## Bekannte Hinweise
 
 - **noarch**: läuft auf x86_64 und aarch64
-- Bei fehlendem `python3-snap7` in deiner Distro: `pip3 install --user snap7` und in der
+- Bei fehlendem `python3-snap7` in deiner Distro: `pip3 install --user python-snap7` und in der
   Unit den Pfad ergänzen — der Daemon lädt snap7 lazy, Modbus funktioniert ohne
 - Das RPM ist unsigned (Testbuild); bei aktivierter `rpmostree`/Strict-GPG-Prüfung
   ggf. `--nogpgcheck` verwenden
