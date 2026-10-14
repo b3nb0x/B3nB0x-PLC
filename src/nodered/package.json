@@ -1,0 +1,14 @@
+{
+  "name": "node-red-contrib-plcbridge",
+  "version": "0.1.0",
+  "description": "PLC-Bridge nodes: poll/write S7 & Modbus registers via the plcbridge MQTT bridge",
+  "main": "nodes/plcbridge.js",
+  "keywords": ["node-red", "s7", "modbus", "logo", "plc", "siemens"],
+  "license": "MIT",
+  "node-red": {
+    "nodes": {
+      "plcbridge-in": "nodes/plcbridge-in.js",
+      "plcbridge-out": "nodes/plcbridge-out.js"
+    }
+  }
+}

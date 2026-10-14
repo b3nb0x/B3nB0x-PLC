@@ -1,0 +1,161 @@
+# Override macros for cross-distro compatibility (Ubuntu/Debian + Fedora/RHEL)
+%define _libdir /usr/lib
+%define _unitdir /usr/lib/systemd/system
+%define _python3_sitelib /usr/lib/python3/dist-packages
+
+Name:           plcbridge
+Version:        0.1.0
+Release:        2%{?dist}
+Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
+License:        MIT
+URL:            https://github.com/b3n-secu/plcbridge
+Source0:        %{name}-%{version}.tar.gz
+BuildArch:      noarch
+
+Requires:       python3 >= 3.9
+Requires:       python3-pyyaml
+Requires:       python3-paho-mqtt
+Requires:       python3-pymodbus
+# python3-snap7 is optional (pip install python-snap7)
+Recommends:     python3-snap7
+Recommends:     mosquitto
+
+%description
+PLC-Bridge is a Linux-only, open alternative to parts of the Siemens TIA/Step7
+ecosystem: it polls S7 (snap7, incl. LOGO! 0BA7/0BA8) and Modbus TCP devices,
+publishes values over MQTT, and emits Home Assistant discovery messages.
+Includes Node-RED nodes, engineering editor (IEC 61131-3 ST subset),
+web-HMI dashboard and a soft-SPS simulator.
+
+%prep
+%setup -q
+
+%build
+# Nothing to build - pure Python
+
+%install
+rm -rf %{buildroot}
+
+# Python modules (distro-agnostic location: /usr/lib/plcbridge/python)
+PYDIR=/usr/lib/plcbridge/python
+mkdir -p %{buildroot}${PYDIR}
+cp -r src/core/plcbridge %{buildroot}${PYDIR}/
+cp -r src/eng/plcbridge_eng %{buildroot}${PYDIR}/
+
+# Remove test files and cache
+find %{buildroot}${PYDIR} -name '__pycache__' -type d -exec rm -rf {} + 2>/dev/null || true
+find %{buildroot}${PYDIR} -name '*.pyc' -delete 2>/dev/null || true
+find %{buildroot}${PYDIR} -name 'test_*.py' -delete 2>/dev/null || true
+
+# Binaries with PYTHONPATH wrapper
+mkdir -p %{buildroot}%{_bindir}
+
+cat > %{buildroot}%{_bindir}/plcbridge << 'EOF'
+#!/bin/bash
+export PYTHONPATH="/usr/lib/plcbridge/python${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 -m plcbridge.cli "$@"
+EOF
+chmod 755 %{buildroot}%{_bindir}/plcbridge
+
+cat > %{buildroot}%{_bindir}/plcbridge-sim << 'EOF'
+#!/bin/bash
+export PYTHONPATH="/usr/lib/plcbridge/python${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 -m plcbridge.sim "$@"
+EOF
+chmod 755 %{buildroot}%{_bindir}/plcbridge-sim
+
+cat > %{buildroot}%{_bindir}/plcbridge-eng << 'EOF'
+#!/bin/bash
+export PYTHONPATH="/usr/lib/plcbridge/python${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 -m plcbridge_eng.server "$@"
+EOF
+chmod 755 %{buildroot}%{_bindir}/plcbridge-eng
+
+cat > %{buildroot}%{_bindir}/plcbridge-hmi << 'EOF'
+#!/bin/bash
+exec /usr/bin/python3 /usr/share/plcbridge/hmi.py "$@"
+EOF
+chmod 755 %{buildroot}%{_bindir}/plcbridge-hmi
+
+# Config
+mkdir -p %{buildroot}%{_sysconfdir}/plcbridge
+install -m 644 packaging/plcbridge.example.yaml %{buildroot}%{_sysconfdir}/plcbridge/plcbridge.yaml.example
+
+# Systemd service
+mkdir -p %{buildroot}/usr/lib/systemd/system
+install -m 644 packaging/plcbridge.service %{buildroot}/usr/lib/systemd/system/plcbridge.service
+
+# State directory
+mkdir -p %{buildroot}/var/lib/plcbridge
+
+# HMI
+mkdir -p %{buildroot}%{_datadir}/plcbridge
+install -m 644 src/hmi/plcbridge_hmi.py %{buildroot}%{_datadir}/plcbridge/hmi.py
+
+# Node-RED
+mkdir -p %{buildroot}%{_datadir}/node-red/plcbridge/nodes
+install -m 644 src/nodered/package.json %{buildroot}%{_datadir}/node-red/plcbridge/
+install -m 644 src/nodered/nodes/* %{buildroot}%{_datadir}/node-red/plcbridge/nodes/
+
+# Home Assistant custom component
+mkdir -p %{buildroot}%{_datadir}/hass-custom-components/plcbridge
+install -m 644 src/hass/custom_components/plcbridge/* %{buildroot}%{_datadir}/hass-custom-components/plcbridge/
+
+%pre
+# Create user and group
+getent group plcbridge >/dev/null || groupadd -r plcbridge
+getent passwd plcbridge >/dev/null || useradd -r -g plcbridge -d /var/lib/plcbridge -s /usr/sbin/nologin -c "PLC-Bridge daemon" plcbridge
+
+%post
+# Create config if not exists
+if [ ! -f /etc/plcbridge/plcbridge.yaml ]; then
+    cp /etc/plcbridge/plcbridge.yaml.example /etc/plcbridge/plcbridge.yaml
+    echo "Created default config at /etc/plcbridge/plcbridge.yaml"
+fi
+
+# Fix permissions
+chown -R plcbridge:plcbridge /var/lib/plcbridge 2>/dev/null || true
+
+# Reload systemd
+systemctl daemon-reload >/dev/null 2>&1 || true
+
+%preun
+if [ $1 -eq 0 ]; then
+    systemctl stop plcbridge >/dev/null 2>&1 || true
+    systemctl disable plcbridge >/dev/null 2>&1 || true
+fi
+
+%postun
+systemctl daemon-reload >/dev/null 2>&1 || true
+
+%files
+%license LICENSE
+%doc README.md
+%{_bindir}/plcbridge
+%{_bindir}/plcbridge-sim
+%{_bindir}/plcbridge-eng
+%{_bindir}/plcbridge-hmi
+/usr/lib/plcbridge/python/
+%dir %{_sysconfdir}/plcbridge
+%config(noreplace) %{_sysconfdir}/plcbridge/plcbridge.yaml.example
+/usr/lib/systemd/system/plcbridge.service
+%dir /var/lib/plcbridge
+%{_datadir}/plcbridge/hmi.py
+%dir %{_datadir}/node-red/plcbridge
+%{_datadir}/node-red/plcbridge/package.json
+%dir %{_datadir}/node-red/plcbridge/nodes
+%{_datadir}/node-red/plcbridge/nodes/*
+%dir %{_datadir}/hass-custom-components/plcbridge
+%{_datadir}/hass-custom-components/plcbridge/*
+
+%changelog
+* Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 0.1.0-2
+- Fixed macros for Ubuntu/Debian compatibility
+- Fixed systemd unit directory
+- Fixed Python module path
+
+* Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 0.1.0-1
+- Initial RPM package with rpmbuild
+- Fixed Python module path (distro-agnostic)
+- Auto-create config on install
+- Create plcbridge user/group
