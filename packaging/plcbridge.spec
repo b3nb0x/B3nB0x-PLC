@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        1%{?dist}
+Release:        2%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -190,6 +190,15 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 1.0.0-2
+- Fixed: Network access for all UI links
+- All links now use dynamic host (IP/hostname) via JavaScript
+- Module URLs changed to relative paths with data-port attributes
+- Navigation links (HMI, Engineering, REST API, etc.) now work
+  from any PC in the network
+- Added link-external class and rewriteLinks() JavaScript function
+- Tested: Access from http://10.0.0.119:8090 works correctly
+
 * Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 1.0.0-1
 - 🎉 v1.0.0 RELEASE - Vollwertige TIA Portal Alternative!
 - v0.9.0 übersprungen: "Größere Änderungen vorgenommen"

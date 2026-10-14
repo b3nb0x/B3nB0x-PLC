@@ -241,7 +241,7 @@ class ModuleManager:
             category="ui",
             requires=["core"],
             port=8089,
-            url="http://localhost:8089/api",
+            url="/api",  # Relative path - will be rewritten by JS
         ), RestAPIModule)
 
         # Web UI (Dashboard)
@@ -253,7 +253,7 @@ class ModuleManager:
             category="ui",
             requires=["core"],
             port=8090,
-            url="http://localhost:8090",
+            url="/",  # Relative path - current page
         ), WebUIModule)
 
         # HMI
@@ -265,7 +265,7 @@ class ModuleManager:
             category="ui",
             requires=["core", "mqtt"],
             port=8088,
-            url="http://localhost:8088",
+            url="/",  # Relative path - will be rewritten by JS
         ), HMIModule)
 
         # Engineering Editor
@@ -277,7 +277,7 @@ class ModuleManager:
             category="ui",
             requires=["core"],
             port=8080,
-            url="http://localhost:8080",
+            url="/",  # Relative path - will be rewritten by JS
         ), EngineeringModule)
 
         # Node-RED
@@ -587,7 +587,7 @@ class RestAPIModule(Module):
             self._bridge = OPCRestBridge(config)
             self._bridge.start()
             self.info.port = port
-            self.info.url = f"http://localhost:{port}/api"
+            self.info.url = "/api"  # Relative - rewritten by JS
             return True
         except Exception as e:
             log.error("REST API start failed: %s", e)
@@ -615,7 +615,7 @@ class WebUIModule(Module):
                 name="web-ui"
             )
             self.info.port = port
-            self.info.url = f"http://localhost:{port}"
+            self.info.url = "/"  # Relative - current page
             return True
         except Exception as e:
             log.error("Web UI start failed: %s", e)
@@ -637,7 +637,7 @@ class HMIModule(Module):
                 name="hmi"
             )
             self.info.port = port
-            self.info.url = f"http://localhost:{port}"
+            self.info.url = "/"  # Relative - rewritten by JS
             return True
         except Exception as e:
             log.error("HMI start failed: %s", e)
@@ -656,7 +656,7 @@ class EngineeringModule(Module):
                 name="engineering"
             )
             self.info.port = port
-            self.info.url = f"http://localhost:{port}"
+            self.info.url = "/"  # Relative - rewritten by JS
             return True
         except Exception as e:
             log.error("Engineering editor start failed: %s", e)
