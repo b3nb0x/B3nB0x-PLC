@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        0.1.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -76,6 +76,14 @@ cat > %{buildroot}%{_bindir}/plcbridge-hmi << 'EOF'
 exec /usr/bin/python3 /usr/share/plcbridge/hmi.py "$@"
 EOF
 chmod 755 %{buildroot}%{_bindir}/plcbridge-hmi
+
+# REST API Bridge wrapper
+cat > %{buildroot}%{_bindir}/plcbridge-rest-api << 'EOF'
+#!/bin/bash
+export PYTHONPATH="/usr/lib/plcbridge/python${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 -m plcbridge.rest_bridge "$@"
+EOF
+chmod 755 %{buildroot}%{_bindir}/plcbridge-rest-api
 
 # Config
 mkdir -p %{buildroot}%{_sysconfdir}/plcbridge
@@ -158,6 +166,7 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_bindir}/plcbridge-sim
 %{_bindir}/plcbridge-eng
 %{_bindir}/plcbridge-hmi
+%{_bindir}/plcbridge-rest-api
 /usr/lib/plcbridge/python/
 %dir %{_sysconfdir}/plcbridge
 %config(noreplace) %{_sysconfdir}/plcbridge/plcbridge.yaml.example
@@ -172,6 +181,18 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 0.1.0-5
+- Added OPC-UA Client driver (opcua_client.py)
+- Added REST API Bridge (rest_bridge.py) - inspired by opc-blockly-Bridge
+- New command: plcbridge rest-api (HTTP API for OPC-UA & PLC values)
+- New command: plcbridge opcua (single node read/write)
+- New binary: plcbridge-rest-api
+- REST API endpoints: /api/health, /api/devices, /api/values,
+  /api/value/{device}/{register}, /api/opc/read, /api/opc/write
+- Blockly-compatible API for visual programming
+- CORS support for web applications
+- 17 new tests for REST bridge & OPC-UA client (39 total)
+
 * Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 0.1.0-4
 - Added Home Assistant config import (plcbridge import-ha)
 - Added Controll_Logo project converter (plcbridge convert-logo)

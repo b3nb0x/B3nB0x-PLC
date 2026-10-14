@@ -240,6 +240,60 @@ def cmd_convert_logo(args):
             sys.exit(1)
 
 
+def cmd_rest_api(args):
+    """Start the REST API Bridge."""
+    from .rest_bridge import run_rest_bridge
+
+    print("🌐 Starte REST API Bridge (opc-blockly-Bridge style)...")
+    print("")
+    run_rest_bridge(
+        host=args.host,
+        port=args.port,
+        opcua_endpoints=args.opcua,
+        mqtt_host=args.mqtt_host,
+        mqtt_port=args.mqtt_port,
+    )
+
+
+def cmd_opcua_client(args):
+    """OPC-UA client for reading/writing single nodes."""
+    from .opcua_client import OPCUAClientDriver, OPCUADevice, OPCUANode
+
+    device = OPCUADevice(
+        name="cli",
+        endpoint=args.endpoint,
+        nodes=[OPCUANode(name="cli_node", node_id=args.node_id)],
+    )
+
+    driver = OPCUAClientDriver(device)
+    if not driver.available:
+        print("❌ asyncua nicht installiert. Installieren mit: pip install asyncua")
+        sys.exit(1)
+
+    print(f"🔌 Verbinde zu {args.endpoint}...")
+    if not driver.connect():
+        print("❌ Verbindung fehlgeschlagen")
+        sys.exit(1)
+
+    if args.value is not None:
+        # Write mode
+        try:
+            val = int(args.value)
+        except ValueError:
+            try:
+                val = float(args.value)
+            except ValueError:
+                val = args.value
+        success = driver.write_node(args.node_id, val)
+        print(f"{'✅' if success else '❌'} Schreiben: {args.node_id} = {val}")
+    else:
+        # Read mode
+        val = driver.read_node(args.node_id)
+        print(f"📖 Lesen: {args.node_id} = {val}")
+
+    driver.disconnect()
+
+
 def main():
     ap = argparse.ArgumentParser(
         prog="plcbridge",
@@ -287,6 +341,20 @@ def main():
     convert_parser.add_argument("--mqtt-host", default="localhost", help="MQTT Broker Host")
     convert_parser.add_argument("--mqtt-port", type=int, default=1883, help="MQTT Broker Port")
 
+    # REST API Bridge
+    rest_parser = subparsers.add_parser("rest-api", help="REST API Bridge starten (opc-blockly-Bridge style)")
+    rest_parser.add_argument("--host", default="0.0.0.0", help="Bind Host")
+    rest_parser.add_argument("--port", "-p", type=int, default=8089, help="Port (default: 8089)")
+    rest_parser.add_argument("--opcua", action="append", help="OPC-UA Endpoint (z.B. opc.tcp://192.168.1.100:4840)")
+    rest_parser.add_argument("--mqtt-host", default="localhost", help="MQTT Broker Host")
+    rest_parser.add_argument("--mqtt-port", type=int, default=1883, help="MQTT Broker Port")
+
+    # OPC-UA Client (read/write single node)
+    opcua_parser = subparsers.add_parser("opcua", help="OPC-UA Client (einzelnen Node lesen/schreiben)")
+    opcua_parser.add_argument("endpoint", help="OPC-UA Endpoint (z.B. opc.tcp://localhost:4840)")
+    opcua_parser.add_argument("node_id", help="Node ID (z.B. ns=2;i=1001)")
+    opcua_parser.add_argument("value", nargs="?", help="Wert zum Schreiben (optional)")
+
     args = ap.parse_args()
 
     # Handle subcommands
@@ -308,6 +376,14 @@ def main():
 
     if args.command == "convert-logo":
         cmd_convert_logo(args)
+        sys.exit(0)
+
+    if args.command == "rest-api":
+        cmd_rest_api(args)
+        sys.exit(0)
+
+    if args.command == "opcua":
+        cmd_opcua_client(args)
         sys.exit(0)
 
     # No subcommand - daemon mode or help
