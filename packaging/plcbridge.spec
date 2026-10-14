@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        0.1.0
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -190,6 +190,35 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 0.1.0-8
+- TIA Portal Alternative Features (Steps 1-4):
+  Step 1: Project Management UI (project_ui.py)
+    - Project list page with cards
+    - Create project with templates
+    - Project detail with tree editor
+    - Edit devices, blocks, variables
+  Step 2: Hardware Configurator (hardware_config.py)
+    - Device library (S7-300/1200/1500, LOGO!, Modbus, OPC-UA, Wago, RPi)
+    - Graphical rack/slot visualization
+    - Drag & drop device placement
+    - Device properties editor
+    - Network view
+  Step 3: LAD Editor (lad_editor.py)
+    - SVG-based graphical editor (IEC 61131-3)
+    - Element palette: contacts (NO/NC/P/N), coils, function blocks
+    - Drag & drop programming
+    - Rung-based structure
+    - Export to Structured Text (ST)
+    - Zoom, pan, selection
+  Step 4: Online Diagnostics (online_diag.py)
+    - Watch Table with live values
+    - Force/Modify variables
+    - Device status monitoring (online/offline/error)
+    - Response time, poll statistics
+    - Auto-refresh every 2 seconds
+- 17 new tests for TIA features (99 total)
+- NO CODE FROM SIEMENS - Pure open-source implementation!
+
 * Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 0.1.0-7
 - Added project management system (project.py) - TIA Portal style!
 - Create/open/save projects (.plcproj format)
