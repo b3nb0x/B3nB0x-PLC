@@ -1,0 +1,42 @@
+# Runtime configuration schema for plcbridge-core.
+
+# MQTT broker connection (used for HA discovery, Node-RED, openHAB, ...)
+mqtt:
+  host: localhost
+  port: 1883
+  base_topic: plcbridge
+  homeassistant_discovery: true
+
+# Polling devices
+devices:
+  - name: logo_0ba8            # LOGO! 8 in snap7 "LogoMode"
+    type: s7
+    host: 192.168.0.10
+    rack: 1
+    slot: 1
+    logo_mode: true            # uses VM 0..849 addressing for LOGO!
+    poll_ms: 500
+    registers:
+      - { name: "I1",   area: "VM", offset: 0,   kind: "bool",  hatype: "binary_sensor", icon: "mdi:toggle-switch" }
+      - { name: "Q1",   area: "VM", offset: 824, kind: "bool",  hatype: "switch" }
+      - { name: "M1",   area: "VM", offset: 500, kind: "word",  scale: 0.1, hatype: "sensor", unit: "°C" }
+
+  - name: s7_1500
+    type: s7
+    host: 192.168.0.20
+    rack: 0
+    slot: 1
+    poll_ms: 1000
+    registers:
+      - { name: "DB1,temp", area: "DB", db: 1, offset: 0, kind: "real", hatype: "sensor", unit: "°C" }
+      - { name: "DB1,run",  area: "DB", db: 1, offset: 8, kind: "bool", hatype: "binary_sensor" }
+
+  - name: energy_meter
+    type: modbus
+    host: 192.168.0.30
+    port: 502
+    unit_id: 1
+    poll_ms: 1000
+    registers:
+      - { name: "power",   offset: 100, kind: "uint16", scale: 0.1, hatype: "sensor", unit: "W" }
+      - { name: "voltage", offset: 102, kind: "uint16", scale: 0.1, hatype: "sensor", unit: "V" }
