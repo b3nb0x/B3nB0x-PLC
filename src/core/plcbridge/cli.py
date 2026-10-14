@@ -294,6 +294,56 @@ def cmd_opcua_client(args):
     driver.disconnect()
 
 
+def cmd_web_dashboard(args):
+    """Start the modern Web Dashboard."""
+    from .web_ui import run_web_ui
+    from .modules import get_manager
+
+    manager = get_manager()
+    print("🖥️  Starte Modernes Web Dashboard...")
+    run_web_ui(host=args.host, port=args.port, manager=manager)
+
+
+def cmd_modules(args):
+    """Manage modules."""
+    from .modules import get_manager
+
+    manager = get_manager()
+
+    if args.action == "list":
+        print("📦 Verfügbare Module:\n")
+        for m in manager.list_modules():
+            status = "✅" if m.enabled else "⬜"
+            print(f"  {status} {m.icon} {m.name} ({m.id})")
+            print(f"     {m.description}")
+            print(f"     Status: {m.state.value}")
+            if m.url:
+                print(f"     URL: {m.url}")
+            print()
+
+    elif args.action == "status":
+        status = manager.get_status()
+        print(f"📊 System Status:")
+        print(f"   Total:   {status['total']}")
+        print(f"   Enabled: {status['enabled']}")
+        print(f"   Running: {status['running']}")
+        print(f"   Errors:  {status['errors']}")
+
+    elif args.action == "enable":
+        if not args.module:
+            print("❌ Bitte Module ID angeben")
+            sys.exit(1)
+        success = manager.enable_module(args.module)
+        print(f"{'✅' if success else '❌'} Module {args.module} {'aktiviert' if success else 'konnte nicht aktiviert werden'}")
+
+    elif args.action == "disable":
+        if not args.module:
+            print("❌ Bitte Module ID angeben")
+            sys.exit(1)
+        success = manager.disable_module(args.module)
+        print(f"{'✅' if success else '❌'} Module {args.module} {'deaktiviert' if success else 'konnte nicht deaktiviert werden'}")
+
+
 def main():
     ap = argparse.ArgumentParser(
         prog="plcbridge",
@@ -355,6 +405,16 @@ def main():
     opcua_parser.add_argument("node_id", help="Node ID (z.B. ns=2;i=1001)")
     opcua_parser.add_argument("value", nargs="?", help="Wert zum Schreiben (optional)")
 
+    # Web Dashboard (Modern UI)
+    web_parser = subparsers.add_parser("web", help="Modernes Web Dashboard starten")
+    web_parser.add_argument("--host", default="0.0.0.0", help="Bind Host")
+    web_parser.add_argument("--port", "-p", type=int, default=8090, help="Port (default: 8090)")
+
+    # Module Management
+    modules_parser = subparsers.add_parser("modules", help="Module verwalten")
+    modules_parser.add_argument("action", choices=["list", "enable", "disable", "status"], help="Aktion")
+    modules_parser.add_argument("module", nargs="?", help="Module ID (für enable/disable)")
+
     args = ap.parse_args()
 
     # Handle subcommands
@@ -384,6 +444,14 @@ def main():
 
     if args.command == "opcua":
         cmd_opcua_client(args)
+        sys.exit(0)
+
+    if args.command == "web":
+        cmd_web_dashboard(args)
+        sys.exit(0)
+
+    if args.command == "modules":
+        cmd_modules(args)
         sys.exit(0)
 
     # No subcommand - daemon mode or help

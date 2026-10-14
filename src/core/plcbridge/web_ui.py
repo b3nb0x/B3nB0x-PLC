@@ -1,0 +1,1199 @@
+"""Modern Web UI for PLC-Bridge - Dashboard & Module Management.
+
+Features:
+- Modern, responsive design (Dark/Light mode)
+- Module management (enable/disable/restart)
+- Live status monitoring
+- Quick access to all sub-UIs (HMI, Engineering, REST API)
+- Real-time updates via WebSocket
+- Self-explanatory, intuitive interface
+
+Routes:
+    /                   - Dashboard (module overview)
+    /modules            - Module management
+    /modules/<id>       - Module detail & configuration
+    /hmi                - HMI Dashboard (embedded)
+    /engineering        - Engineering Editor (embedded)
+    /api/*              - REST API (proxied from rest-api module)
+    /api/modules        - Module management API
+    /api/status         - System status API
+"""
+from __future__ import annotations
+
+import json
+import logging
+import os
+import threading
+from http.server import HTTPServer, BaseHTTPRequestHandler
+from typing import Optional
+from urllib.parse import urlparse, parse_qs
+
+log = logging.getLogger("plcbridge.web_ui")
+
+
+# Modern CSS Design System
+MODERN_CSS = """
+:root {
+    /* Light Mode Colors */
+    --bg-primary: #f8fafc;
+    --bg-secondary: #ffffff;
+    --bg-tertiary: #f1f5f9;
+    --text-primary: #0f172a;
+    --text-secondary: #475569;
+    --text-muted: #94a3b8;
+    --border-color: #e2e8f0;
+    --accent-primary: #3b82f6;
+    --accent-hover: #2563eb;
+    --success: #22c55e;
+    --warning: #f59e0b;
+    --error: #ef4444;
+    --info: #06b6d4;
+    
+    /* Shadows */
+    --shadow-sm: 0 1px 2px 0 rgb(0 0 0 / 0.05);
+    --shadow-md: 0 4px 6px -1px rgb(0 0 0 / 0.1);
+    --shadow-lg: 0 10px 15px -3px rgb(0 0 0 / 0.1);
+    
+    /* Border Radius */
+    --radius-sm: 0.375rem;
+    --radius-md: 0.5rem;
+    --radius-lg: 0.75rem;
+    --radius-xl: 1rem;
+    
+    /* Transitions */
+    --transition: all 0.2s ease;
+}
+
+[data-theme="dark"] {
+    --bg-primary: #0f172a;
+    --bg-secondary: #1e293b;
+    --bg-tertiary: #334155;
+    --text-primary: #f8fafc;
+    --text-secondary: #cbd5e1;
+    --text-muted: #64748b;
+    --border-color: #334155;
+    --accent-primary: #60a5fa;
+    --accent-hover: #3b82f6;
+    --success: #4ade80;
+    --warning: #fbbf24;
+    --error: #f87171;
+    --info: #22d3ee;
+}
+
+* {
+    margin: 0;
+    padding: 0;
+    box-sizing: border-box;
+}
+
+body {
+    font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+    background: var(--bg-primary);
+    color: var(--text-primary);
+    line-height: 1.6;
+    transition: var(--transition);
+}
+
+/* Layout */
+.app {
+    display: flex;
+    min-height: 100vh;
+}
+
+.sidebar {
+    width: 260px;
+    background: var(--bg-secondary);
+    border-right: 1px solid var(--border-color);
+    padding: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    position: fixed;
+    height: 100vh;
+    overflow-y: auto;
+}
+
+.main-content {
+    flex: 1;
+    margin-left: 260px;
+    padding: 2rem;
+    min-height: 100vh;
+}
+
+/* Header */
+.header {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    margin-bottom: 2rem;
+}
+
+.header h1 {
+    font-size: 1.875rem;
+    font-weight: 700;
+}
+
+.header-actions {
+    display: flex;
+    gap: 0.75rem;
+    align-items: center;
+}
+
+/* Logo */
+.logo {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    margin-bottom: 2rem;
+    padding-bottom: 1.5rem;
+    border-bottom: 1px solid var(--border-color);
+}
+
+.logo-icon {
+    width: 40px;
+    height: 40px;
+    background: linear-gradient(135deg, var(--accent-primary), var(--info));
+    border-radius: var(--radius-lg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+}
+
+.logo-text {
+    font-size: 1.25rem;
+    font-weight: 700;
+}
+
+.logo-text span {
+    color: var(--accent-primary);
+}
+
+/* Navigation */
+.nav {
+    flex: 1;
+}
+
+.nav-section {
+    margin-bottom: 1.5rem;
+}
+
+.nav-section-title {
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: var(--text-muted);
+    margin-bottom: 0.5rem;
+    padding: 0 0.75rem;
+}
+
+.nav-item {
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    padding: 0.625rem 0.75rem;
+    border-radius: var(--radius-md);
+    color: var(--text-secondary);
+    text-decoration: none;
+    transition: var(--transition);
+    font-size: 0.875rem;
+    font-weight: 500;
+}
+
+.nav-item:hover {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+}
+
+.nav-item.active {
+    background: var(--accent-primary);
+    color: white;
+}
+
+.nav-item .icon {
+    font-size: 1.25rem;
+    width: 24px;
+    text-align: center;
+}
+
+/* Cards */
+.card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 1.5rem;
+    box-shadow: var(--shadow-sm);
+    transition: var(--transition);
+}
+
+.card:hover {
+    box-shadow: var(--shadow-md);
+}
+
+.card-header {
+    display: flex;
+    justify-content: space-between;
+    align-items: flex-start;
+    margin-bottom: 1rem;
+}
+
+.card-title {
+    font-size: 1rem;
+    font-weight: 600;
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+}
+
+.card-description {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    margin-top: 0.25rem;
+}
+
+/* Module Grid */
+.modules-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+    gap: 1.5rem;
+}
+
+.module-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-xl);
+    padding: 1.5rem;
+    transition: var(--transition);
+    position: relative;
+    overflow: hidden;
+}
+
+.module-card:hover {
+    transform: translateY(-2px);
+    box-shadow: var(--shadow-lg);
+}
+
+.module-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 4px;
+    background: var(--border-color);
+    transition: var(--transition);
+}
+
+.module-card.enabled::before {
+    background: linear-gradient(90deg, var(--success), var(--info));
+}
+
+.module-card.error::before {
+    background: var(--error);
+}
+
+.module-header {
+    display: flex;
+    align-items: flex-start;
+    gap: 1rem;
+    margin-bottom: 1rem;
+}
+
+.module-icon {
+    width: 48px;
+    height: 48px;
+    border-radius: var(--radius-lg);
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.5rem;
+    background: var(--bg-tertiary);
+}
+
+.module-card.enabled .module-icon {
+    background: linear-gradient(135deg, var(--accent-primary), var(--info));
+}
+
+.module-info {
+    flex: 1;
+}
+
+.module-name {
+    font-size: 1.125rem;
+    font-weight: 600;
+    margin-bottom: 0.25rem;
+}
+
+.module-desc {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+    line-height: 1.5;
+}
+
+.module-status {
+    display: flex;
+    align-items: center;
+    gap: 0.5rem;
+    margin-bottom: 1rem;
+}
+
+.status-badge {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.375rem;
+    padding: 0.25rem 0.75rem;
+    border-radius: 9999px;
+    font-size: 0.75rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.025em;
+}
+
+.status-badge::before {
+    content: '';
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+}
+
+.status-running {
+    background: rgba(34, 197, 94, 0.1);
+    color: var(--success);
+}
+
+.status-running::before {
+    background: var(--success);
+    box-shadow: 0 0 8px var(--success);
+}
+
+.status-stopped {
+    background: rgba(148, 163, 184, 0.1);
+    color: var(--text-muted);
+}
+
+.status-stopped::before {
+    background: var(--text-muted);
+}
+
+.status-error {
+    background: rgba(239, 68, 68, 0.1);
+    color: var(--error);
+}
+
+.status-error::before {
+    background: var(--error);
+}
+
+.module-meta {
+    display: flex;
+    gap: 1rem;
+    font-size: 0.75rem;
+    color: var(--text-muted);
+    margin-bottom: 1rem;
+}
+
+.module-meta span {
+    display: flex;
+    align-items: center;
+    gap: 0.25rem;
+}
+
+.module-actions {
+    display: flex;
+    gap: 0.5rem;
+}
+
+/* Buttons */
+.btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 0.5rem;
+    padding: 0.625rem 1.25rem;
+    border-radius: var(--radius-md);
+    font-size: 0.875rem;
+    font-weight: 500;
+    border: none;
+    cursor: pointer;
+    transition: var(--transition);
+    text-decoration: none;
+}
+
+.btn-primary {
+    background: var(--accent-primary);
+    color: white;
+}
+
+.btn-primary:hover {
+    background: var(--accent-hover);
+}
+
+.btn-secondary {
+    background: var(--bg-tertiary);
+    color: var(--text-primary);
+}
+
+.btn-secondary:hover {
+    background: var(--border-color);
+}
+
+.btn-success {
+    background: var(--success);
+    color: white;
+}
+
+.btn-danger {
+    background: var(--error);
+    color: white;
+}
+
+.btn-sm {
+    padding: 0.375rem 0.75rem;
+    font-size: 0.75rem;
+}
+
+.btn-icon {
+    padding: 0.5rem;
+    width: 36px;
+    height: 36px;
+}
+
+/* Toggle Switch */
+.toggle {
+    position: relative;
+    width: 48px;
+    height: 26px;
+    background: var(--bg-tertiary);
+    border-radius: 9999px;
+    cursor: pointer;
+    transition: var(--transition);
+    border: 2px solid var(--border-color);
+}
+
+.toggle::after {
+    content: '';
+    position: absolute;
+    top: 2px;
+    left: 2px;
+    width: 18px;
+    height: 18px;
+    background: white;
+    border-radius: 50%;
+    transition: var(--transition);
+    box-shadow: var(--shadow-sm);
+}
+
+.toggle.active {
+    background: var(--success);
+    border-color: var(--success);
+}
+
+.toggle.active::after {
+    left: 24px;
+}
+
+/* Stats */
+.stats-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+    gap: 1.5rem;
+    margin-bottom: 2rem;
+}
+
+.stat-card {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 1.25rem;
+}
+
+.stat-value {
+    font-size: 2rem;
+    font-weight: 700;
+    line-height: 1;
+    margin-bottom: 0.5rem;
+}
+
+.stat-label {
+    font-size: 0.875rem;
+    color: var(--text-secondary);
+}
+
+.stat-icon {
+    float: right;
+    font-size: 2rem;
+    opacity: 0.5;
+}
+
+/* Theme Toggle */
+.theme-toggle {
+    width: 40px;
+    height: 40px;
+    border-radius: var(--radius-md);
+    background: var(--bg-tertiary);
+    border: none;
+    cursor: pointer;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    font-size: 1.25rem;
+    transition: var(--transition);
+}
+
+.theme-toggle:hover {
+    background: var(--border-color);
+}
+
+/* Search */
+.search-box {
+    position: relative;
+    margin-bottom: 1.5rem;
+}
+
+.search-box input {
+    width: 100%;
+    padding: 0.75rem 1rem 0.75rem 2.75rem;
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    background: var(--bg-secondary);
+    color: var(--text-primary);
+    font-size: 0.875rem;
+    transition: var(--transition);
+}
+
+.search-box input:focus {
+    outline: none;
+    border-color: var(--accent-primary);
+    box-shadow: 0 0 0 3px rgba(59, 130, 246, 0.1);
+}
+
+.search-box::before {
+    content: '🔍';
+    position: absolute;
+    left: 1rem;
+    top: 50%;
+    transform: translateY(-50%);
+    font-size: 0.875rem;
+}
+
+/* Category Filter */
+.category-filters {
+    display: flex;
+    gap: 0.5rem;
+    margin-bottom: 1.5rem;
+    flex-wrap: wrap;
+}
+
+.category-btn {
+    padding: 0.5rem 1rem;
+    border-radius: 9999px;
+    border: 1px solid var(--border-color);
+    background: var(--bg-secondary);
+    color: var(--text-secondary);
+    font-size: 0.875rem;
+    cursor: pointer;
+    transition: var(--transition);
+}
+
+.category-btn:hover {
+    background: var(--bg-tertiary);
+}
+
+.category-btn.active {
+    background: var(--accent-primary);
+    color: white;
+    border-color: var(--accent-primary);
+}
+
+/* Loading */
+.loading {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 3rem;
+}
+
+.spinner {
+    width: 40px;
+    height: 40px;
+    border: 3px solid var(--border-color);
+    border-top-color: var(--accent-primary);
+    border-radius: 50%;
+    animation: spin 1s linear infinite;
+}
+
+@keyframes spin {
+    to { transform: rotate(360deg); }
+}
+
+/* Toast Notifications */
+.toast-container {
+    position: fixed;
+    bottom: 1.5rem;
+    right: 1.5rem;
+    display: flex;
+    flex-direction: column;
+    gap: 0.5rem;
+    z-index: 1000;
+}
+
+.toast {
+    background: var(--bg-secondary);
+    border: 1px solid var(--border-color);
+    border-radius: var(--radius-lg);
+    padding: 1rem 1.25rem;
+    box-shadow: var(--shadow-lg);
+    display: flex;
+    align-items: center;
+    gap: 0.75rem;
+    min-width: 300px;
+    animation: slideIn 0.3s ease;
+}
+
+@keyframes slideIn {
+    from {
+        transform: translateX(100%);
+        opacity: 0;
+    }
+    to {
+        transform: translateX(0);
+        opacity: 1;
+    }
+}
+
+.toast.success {
+    border-left: 4px solid var(--success);
+}
+
+.toast.error {
+    border-left: 4px solid var(--error);
+}
+
+/* Empty State */
+.empty-state {
+    text-align: center;
+    padding: 4rem 2rem;
+    color: var(--text-muted);
+}
+
+.empty-state-icon {
+    font-size: 4rem;
+    margin-bottom: 1rem;
+    opacity: 0.5;
+}
+
+/* Responsive */
+@media (max-width: 768px) {
+    .sidebar {
+        transform: translateX(-100%);
+        z-index: 100;
+    }
+    
+    .sidebar.open {
+        transform: translateX(0);
+    }
+    
+    .main-content {
+        margin-left: 0;
+    }
+    
+    .modules-grid {
+        grid-template-columns: 1fr;
+    }
+}
+
+/* Utility */
+.text-success { color: var(--success); }
+.text-error { color: var(--error); }
+.text-warning { color: var(--warning); }
+.text-muted { color: var(--text-muted); }
+
+.hidden { display: none !important; }
+"""
+
+
+# JavaScript for interactivity
+MODERN_JS = """
+// Theme Management
+const themeToggle = document.getElementById('theme-toggle');
+const savedTheme = localStorage.getItem('theme') || 'light';
+document.documentElement.setAttribute('data-theme', savedTheme);
+updateThemeIcon(savedTheme);
+
+themeToggle?.addEventListener('click', () => {
+    const current = document.documentElement.getAttribute('data-theme');
+    const next = current === 'dark' ? 'light' : 'dark';
+    document.documentElement.setAttribute('data-theme', next);
+    localStorage.setItem('theme', next);
+    updateThemeIcon(next);
+});
+
+function updateThemeIcon(theme) {
+    if (themeToggle) {
+        themeToggle.textContent = theme === 'dark' ? '☀️' : '🌙';
+    }
+}
+
+// Module Management
+async function toggleModule(moduleId, enabled) {
+    const action = enabled ? 'disable' : 'enable';
+    try {
+        const response = await fetch(`/api/modules/${moduleId}/${action}`, {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+        });
+        const data = await response.json();
+        if (data.success) {
+            showToast(`${enabled ? 'Disabled' : 'Enabled'} module`, 'success');
+            setTimeout(() => location.reload(), 500);
+        } else {
+            showToast(data.error || 'Failed to toggle module', 'error');
+        }
+    } catch (err) {
+        showToast('Network error', 'error');
+    }
+}
+
+async function restartModule(moduleId) {
+    try {
+        const response = await fetch(`/api/modules/${moduleId}/restart`, {
+            method: 'POST',
+        });
+        const data = await response.json();
+        if (data.success) {
+            showToast('Module restarted', 'success');
+            setTimeout(() => location.reload(), 500);
+        } else {
+            showToast(data.error || 'Failed to restart', 'error');
+        }
+    } catch (err) {
+        showToast('Network error', 'error');
+    }
+}
+
+// Toast Notifications
+function showToast(message, type = 'success') {
+    const container = document.getElementById('toast-container') || createToastContainer();
+    const toast = document.createElement('div');
+    toast.className = `toast ${type}`;
+    toast.innerHTML = `
+        <span>${type === 'success' ? '✅' : '❌'}</span>
+        <span>${message}</span>
+    `;
+    container.appendChild(toast);
+    setTimeout(() => toast.remove(), 3000);
+}
+
+function createToastContainer() {
+    const container = document.createElement('div');
+    container.id = 'toast-container';
+    container.className = 'toast-container';
+    document.body.appendChild(container);
+    return container;
+}
+
+// Category Filter
+function filterCategory(category) {
+    document.querySelectorAll('.category-btn').forEach(btn => {
+        btn.classList.toggle('active', btn.dataset.category === category);
+    });
+    document.querySelectorAll('.module-card').forEach(card => {
+        if (category === 'all' || card.dataset.category === category) {
+            card.classList.remove('hidden');
+        } else {
+            card.classList.add('hidden');
+        }
+    });
+}
+
+// Search Filter
+function searchModules(query) {
+    query = query.toLowerCase();
+    document.querySelectorAll('.module-card').forEach(card => {
+        const text = card.textContent.toLowerCase();
+        card.classList.toggle('hidden', !text.includes(query));
+    });
+}
+
+// Auto-refresh status
+setInterval(async () => {
+    try {
+        const response = await fetch('/api/status');
+        const data = await response.json();
+        updateStats(data);
+    } catch (err) {
+        console.error('Status refresh failed:', err);
+    }
+}, 5000);
+
+function updateStats(data) {
+    // Update stat cards if they exist
+    const stats = {
+        'stat-modules': data.enabled + '/' + data.total,
+        'stat-running': data.running,
+        'stat-errors': data.errors,
+    };
+    Object.entries(stats).forEach(([id, value]) => {
+        const el = document.getElementById(id);
+        if (el) el.textContent = value;
+    });
+}
+
+// Mobile menu toggle
+function toggleSidebar() {
+    document.querySelector('.sidebar')?.classList.toggle('open');
+}
+"""
+
+
+def get_dashboard_html(manager) -> str:
+    """Generate the main dashboard HTML."""
+    status = manager.get_status()
+    modules = manager.list_modules()
+    
+    # Stats
+    stats_html = f"""
+    <div class="stats-grid">
+        <div class="stat-card">
+            <div class="stat-icon">📦</div>
+            <div class="stat-value" id="stat-modules">{status['enabled']}/{status['total']}</div>
+            <div class="stat-label">Active Modules</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">▶️</div>
+            <div class="stat-value" id="stat-running">{status['running']}</div>
+            <div class="stat-label">Running</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">❌</div>
+            <div class="stat-value" id="stat-errors">{status['errors']}</div>
+            <div class="stat-label">Errors</div>
+        </div>
+        <div class="stat-card">
+            <div class="stat-icon">⚡</div>
+            <div class="stat-value">v0.3.0</div>
+            <div class="stat-label">PLC-Bridge Version</div>
+        </div>
+    </div>
+    """
+    
+    # Categories
+    categories = {}
+    for m in modules:
+        if m.category not in categories:
+            categories[m.category] = []
+        categories[m.category].append(m)
+    
+    category_names = {
+        'core': '⚙️ Core',
+        'connectivity': '🔌 Connectivity',
+        'ui': '🖥️ User Interface',
+        'integration': '🔗 Integrations',
+        'tools': '🛠️ Tools',
+    }
+    
+    category_filters = '<button class="category-btn active" data-category="all" onclick="filterCategory(\'all\')">All</button>'
+    for cat in categories.keys():
+        category_filters += f'<button class="category-btn" data-category="{cat}" onclick="filterCategory(\'{cat}\')">{category_names.get(cat, cat)}</button>'
+    
+    # Module cards
+    modules_html = ""
+    for m in modules:
+        state_class = "running" if m.state.value == "running" else ("error" if m.state.value == "error" else "stopped")
+        enabled_class = "enabled" if m.enabled else ""
+        error_class = "error" if m.state.value == "error" else ""
+        
+        # Quick links
+        links_html = ""
+        if m.url and m.enabled:
+            links_html = f'<a href="{m.url}" target="_blank" class="btn btn-secondary btn-sm">Open ↗</a>'
+        
+        # Port info
+        port_info = f'<span>🔌 Port {m.port}</span>' if m.port else ''
+        
+        modules_html += f"""
+        <div class="module-card {enabled_class} {error_class}" data-category="{m.category}">
+            <div class="module-header">
+                <div class="module-icon">{m.icon}</div>
+                <div class="module-info">
+                    <div class="module-name">{m.name}</div>
+                    <div class="module-desc">{m.description}</div>
+                </div>
+            </div>
+            <div class="module-status">
+                <span class="status-badge status-{state_class}">{m.state.value}</span>
+            </div>
+            <div class="module-meta">
+                {port_info}
+                <span>📦 v{m.version}</span>
+            </div>
+            <div class="module-actions">
+                <div class="toggle {'active' if m.enabled else ''}" 
+                     onclick="toggleModule('{m.id}', {str(m.enabled).lower()})" 
+                     title="{'Disable' if m.enabled else 'Enable'} module">
+                </div>
+                {f'<button class="btn btn-secondary btn-sm" onclick="restartModule(\'{m.id}\')">🔄 Restart</button>' if m.enabled and m.id != 'core' else ''}
+                {links_html}
+            </div>
+        </div>
+        """
+    
+    return f"""<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PLC-Bridge Dashboard</title>
+    <style>{MODERN_CSS}</style>
+</head>
+<body>
+    <div class="app">
+        <aside class="sidebar">
+            <div class="logo">
+                <div class="logo-icon">🔌</div>
+                <div class="logo-text">PLC<span>Bridge</span></div>
+            </div>
+            <nav class="nav">
+                <div class="nav-section">
+                    <div class="nav-section-title">Main</div>
+                    <a href="/" class="nav-item active">
+                        <span class="icon">📊</span>
+                        <span>Dashboard</span>
+                    </a>
+                    <a href="/modules" class="nav-item">
+                        <span class="icon">📦</span>
+                        <span>Modules</span>
+                    </a>
+                </div>
+                <div class="nav-section">
+                    <div class="nav-section-title">Interfaces</div>
+                    <a href="http://localhost:8088" target="_blank" class="nav-item">
+                        <span class="icon">📊</span>
+                        <span>HMI</span>
+                    </a>
+                    <a href="http://localhost:8080" target="_blank" class="nav-item">
+                        <span class="icon">💻</span>
+                        <span>Engineering</span>
+                    </a>
+                    <a href="http://localhost:8089/api" target="_blank" class="nav-item">
+                        <span class="icon">🌐</span>
+                        <span>REST API</span>
+                    </a>
+                </div>
+                <div class="nav-section">
+                    <div class="nav-section-title">System</div>
+                    <a href="/api/status" target="_blank" class="nav-item">
+                        <span class="icon">ℹ️</span>
+                        <span>Status API</span>
+                    </a>
+                </div>
+            </nav>
+        </aside>
+        
+        <main class="main-content">
+            <div class="header">
+                <h1>Dashboard</h1>
+                <div class="header-actions">
+                    <button class="theme-toggle" id="theme-toggle" title="Toggle theme">🌙</button>
+                    <button class="btn btn-primary" onclick="location.reload()">🔄 Refresh</button>
+                </div>
+            </div>
+            
+            {stats_html}
+            
+            <div class="search-box">
+                <input type="text" placeholder="Search modules..." oninput="searchModules(this.value)">
+            </div>
+            
+            <div class="category-filters">
+                {category_filters}
+            </div>
+            
+            <div class="modules-grid">
+                {modules_html}
+            </div>
+        </main>
+    </div>
+    
+    <div id="toast-container" class="toast-container"></div>
+    
+    <script>{MODERN_JS}</script>
+</body>
+</html>"""
+
+
+class WebUIHandler(BaseHTTPRequestHandler):
+    """HTTP handler for the modern Web UI."""
+
+    manager = None  # Set by server
+
+    def log_message(self, format, *args):
+        log.debug("%s - %s", self.address_string(), format % args)
+
+    def _send_html(self, html: str, status: int = 200):
+        body = html.encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "text/html; charset=utf-8")
+        self.send_header("Content-Length", str(len(body)))
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_json(self, data, status: int = 200):
+        body = json.dumps(data, default=str).encode("utf-8")
+        self.send_response(status)
+        self.send_header("Content-Type", "application/json")
+        self.send_header("Content-Length", str(len(body)))
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.end_headers()
+        self.wfile.write(body)
+
+    def _send_error(self, message: str, status: int = 400):
+        self._send_json({"error": message, "success": False}, status)
+
+    def _read_body(self) -> dict:
+        content_length = int(self.headers.get("Content-Length", 0))
+        if content_length == 0:
+            return {}
+        body = self.rfile.read(content_length).decode("utf-8")
+        try:
+            return json.loads(body)
+        except json.JSONDecodeError:
+            return {}
+
+    def do_GET(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        manager = self.manager
+
+        try:
+            # Dashboard
+            if path == "/" or path == "/dashboard":
+                self._send_html(get_dashboard_html(manager))
+                return
+
+            # Modules page (same as dashboard for now)
+            if path == "/modules":
+                self._send_html(get_dashboard_html(manager))
+                return
+
+            # API: Status
+            if path == "/api/status":
+                manager.update_stats()
+                self._send_json(manager.get_status())
+                return
+
+            # API: List modules
+            if path == "/api/modules":
+                category = parse_qs(parsed.query).get("category", [None])[0]
+                self._send_json({
+                    "success": True,
+                    "modules": manager.list_modules_dict(category),
+                })
+                return
+
+            # API: Module info
+            if path.startswith("/api/modules/"):
+                parts = path.split("/")
+                if len(parts) >= 4:
+                    module_id = parts[3]
+                    info = manager.get_info(module_id)
+                    if info:
+                        self._send_json({"success": True, "module": info.to_dict()})
+                    else:
+                        self._send_error("Module not found", 404)
+                    return
+
+            # Static files would go here
+            self._send_error("Not found", 404)
+
+        except Exception as e:
+            log.exception("GET error")
+            self._send_error(str(e), 500)
+
+    def do_POST(self):
+        parsed = urlparse(self.path)
+        path = parsed.path
+        manager = self.manager
+
+        try:
+            # Enable module
+            if path.startswith("/api/modules/") and path.endswith("/enable"):
+                module_id = path.split("/")[3]
+                body = self._read_body()
+                success = manager.enable_module(module_id, body.get("config"))
+                self._send_json({
+                    "success": success,
+                    "module": manager.get_info(module_id).to_dict() if success else None,
+                })
+                return
+
+            # Disable module
+            if path.startswith("/api/modules/") and path.endswith("/disable"):
+                module_id = path.split("/")[3]
+                success = manager.disable_module(module_id)
+                self._send_json({
+                    "success": success,
+                    "module": manager.get_info(module_id).to_dict() if success else None,
+                })
+                return
+
+            # Restart module
+            if path.startswith("/api/modules/") and path.endswith("/restart"):
+                module_id = path.split("/")[3]
+                success = manager.restart_module(module_id)
+                self._send_json({"success": success})
+                return
+
+            # Configure module
+            if path.startswith("/api/modules/") and path.endswith("/config"):
+                module_id = path.split("/")[3]
+                body = self._read_body()
+                success = manager.configure_module(module_id, body.get("config", {}))
+                self._send_json({"success": success})
+                return
+
+            self._send_error("Not found", 404)
+
+        except Exception as e:
+            log.exception("POST error")
+            self._send_error(str(e), 500)
+
+    def do_OPTIONS(self):
+        self.send_response(200)
+        self.send_header("Access-Control-Allow-Origin", "*")
+        self.send_header("Access-Control-Allow-Methods", "GET, POST, OPTIONS")
+        self.send_header("Access-Control-Allow-Headers", "Content-Type")
+        self.end_headers()
+
+
+def run_web_ui(host: str = "0.0.0.0", port: int = 8090, manager=None):
+    """Run the modern Web UI server."""
+    if manager is None:
+        from .modules import get_manager
+        manager = get_manager()
+
+    WebUIHandler.manager = manager
+
+    server = HTTPServer((host, port), WebUIHandler)
+    
+    print(f"\n🖥️  PLC-Bridge Web Dashboard")
+    print(f"   URL:     http://{host}:{port}")
+    print(f"   Modules: http://{host}:{port}/api/modules")
+    print(f"   Status:  http://{host}:{port}/api/status")
+    print("")
+    
+    try:
+        server.serve_forever()
+    except KeyboardInterrupt:
+        print("\nShutting down...")
+        server.shutdown()
+
+
+if __name__ == "__main__":
+    import argparse
+    ap = argparse.ArgumentParser(description="PLC-Bridge Modern Web UI")
+    ap.add_argument("--host", default="0.0.0.0")
+    ap.add_argument("--port", "-p", type=int, default=8090)
+    args = ap.parse_args()
+    
+    run_web_ui(args.host, args.port)

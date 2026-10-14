@@ -282,7 +282,74 @@ WantedBy=multi-user.target
 sudo systemctl enable --now plcbridge-rest-api
 ```
 
-## 9. Nützliche Befehle
+## 9. 🖥️ Modernes Web Dashboard (NEU! v0.4.0)
+
+PLC-Bridge hat ein **modernes Web Dashboard** mit Modul-Verwaltung!
+
+### Starten
+
+```bash
+# Web Dashboard starten (Port 8090)
+plcbridge-web
+
+# Oder über CLI
+plcbridge web --port 8090
+```
+
+### Features
+
+- 🌙 **Dark/Light Mode** - Automatisch oder manuell umschaltbar
+- 📱 **Responsive** - Funktioniert auf Desktop, Tablet & Mobile
+- 🎨 **Modernes Design** - Karten, Animationen, Status-Badges
+- 🔍 **Suche & Filter** - Module schnell finden
+- ⚡ **Live Updates** - Status aktualisiert sich automatisch
+
+### Module verwalten
+
+Über das Dashboard können alle Module **aktiviert/deaktiviert** werden:
+
+| Kategorie | Module |
+|-----------|--------|
+| ⚙️ Core | Core Daemon (immer aktiv) |
+| 🔌 Connectivity | MQTT Bridge, OPC-UA Server, OPC-UA Client |
+| 🖥️ UI | Web Dashboard, HMI, Engineering Editor, REST API |
+| 🔗 Integration | Node-RED, Home Assistant, openHAB |
+| 🛠️ Tools | Simulator, Sniffer, Discovery, HA Import |
+
+### CLI Module-Verwaltung
+
+```bash
+# Alle Module anzeigen
+plcbridge modules list
+
+# System Status
+plcbridge modules status
+
+# Modul aktivieren
+plcbridge modules enable rest-api
+
+# Modul deaktivieren
+plcbridge modules disable rest-api
+```
+
+### API für Module
+
+```bash
+# Status API
+curl http://localhost:8090/api/status
+
+# Module auflisten
+curl http://localhost:8090/api/modules
+
+# Modul aktivieren
+curl -X POST http://localhost:8090/api/modules/rest-api/enable \
+  -d '{"config":{"port":8089}}'
+
+# Modul deaktivieren
+curl -X POST http://localhost:8090/api/modules/rest-api/disable
+```
+
+## 10. Nützliche Befehle
 
 ```bash
 # Hilfe anzeigen
