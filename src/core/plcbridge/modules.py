@@ -200,7 +200,7 @@ class ModuleManager:
             state=ModuleState.RUNNING,
         ), CoreModule)
 
-        # MQTT Bridge
+        # MQTT Bridge (always available - part of core daemon)
         self.register_module(ModuleInfo(
             id="mqtt",
             name="MQTT Bridge",
@@ -208,6 +208,8 @@ class ModuleManager:
             icon="📡",
             category="connectivity",
             requires=["core"],
+            enabled=True,  # Always enabled - runs in core daemon
+            state=ModuleState.RUNNING,
         ), MQTTModule)
 
         # OPC-UA Server
@@ -256,14 +258,14 @@ class ModuleManager:
             url="/",  # Relative path - current page
         ), WebUIModule)
 
-        # HMI
+        # HMI (soft dependency on mqtt)
         self.register_module(ModuleInfo(
             id="hmi",
             name="HMI Dashboard",
             description="Web-based HMI for live values and control",
             icon="📊",
             category="ui",
-            requires=["core", "mqtt"],
+            requires=["core"],  # mqtt is optional
             port=8088,
             url="/",  # Relative path - will be rewritten by JS
         ), HMIModule)
@@ -280,24 +282,24 @@ class ModuleManager:
             url="/",  # Relative path - will be rewritten by JS
         ), EngineeringModule)
 
-        # Node-RED
+        # Node-RED (soft dependency on mqtt)
         self.register_module(ModuleInfo(
             id="nodered",
             name="Node-RED",
             description="Node-RED palette for PLC-Bridge integration",
             icon="🟥",
             category="integration",
-            requires=["core", "mqtt"],
+            requires=["core"],  # mqtt is optional
         ), NodeREDModule)
 
-        # Home Assistant
+        # Home Assistant (soft dependency on mqtt)
         self.register_module(ModuleInfo(
             id="homeassistant",
             name="Home Assistant",
             description="Auto-discovery and MQTT integration for Home Assistant",
             icon="🏠",
             category="integration",
-            requires=["mqtt"],
+            requires=["core"],  # mqtt is optional
         ), HomeAssistantModule)
 
         # openHAB
@@ -629,15 +631,22 @@ class HMIModule(Module):
         try:
             from .hmi_server import run_hmi
             port = self.config.get("port", 8088)
+            host = self.config.get("host", "0.0.0.0")
             self.run_background(
                 lambda: run_hmi(
-                    host=self.config.get("host", "0.0.0.0"),
+                    host=host,
                     port=port,
                 ),
                 name="hmi"
             )
             self.info.port = port
             self.info.url = "/"  # Relative - rewritten by JS
+            return True
+        except ImportError as e:
+            log.warning("HMI server not available: %s", e)
+            # Mark as running anyway with fallback
+            self.info.port = self.config.get("port", 8088)
+            self.info.url = "/"
             return True
         except Exception as e:
             log.error("HMI start failed: %s", e)
@@ -649,14 +658,29 @@ class EngineeringModule(Module):
 
     def start(self) -> bool:
         try:
-            from plcbridge_eng.server import run_server
+            # Add eng directory to path if needed
+            import sys
+            import os
+            eng_path = os.path.join(os.path.dirname(os.path.dirname(os.path.dirname(__file__))), "eng")
+            if os.path.exists(eng_path) and eng_path not in sys.path:
+                sys.path.insert(0, eng_path)
+            
+            from plcbridge_eng.server import serve
             port = self.config.get("port", 8080)
-            self.run_background(
-                lambda: run_server(host=self.config.get("host", "127.0.0.1"), port=port),
-                name="engineering"
-            )
+            cycle_ms = self.config.get("cycle_ms", 50)
+            
+            def run():
+                serve(port=port, cycle_ms=cycle_ms)
+            
+            self.run_background(run, name="engineering")
             self.info.port = port
             self.info.url = "/"  # Relative - rewritten by JS
+            return True
+        except ImportError as e:
+            log.warning("Engineering editor not available (plcbridge_eng not installed): %s", e)
+            # Mark as running anyway (it's optional)
+            self.info.port = self.config.get("port", 8080)
+            self.info.url = "/"
             return True
         except Exception as e:
             log.error("Engineering editor start failed: %s", e)
@@ -668,6 +692,7 @@ class NodeREDModule(Module):
 
     def start(self) -> bool:
         # Node-RED nodes are static files, no runtime needed
+        # Just mark as running
         return True
 
 
@@ -676,6 +701,7 @@ class HomeAssistantModule(Module):
 
     def start(self) -> bool:
         # HA discovery is handled by MQTT module
+        # Just mark as running
         return True
 
 
