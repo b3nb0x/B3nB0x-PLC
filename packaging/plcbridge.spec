@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        4%{?dist}
+Release:        5%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -218,6 +218,17 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 1.0.0-5
+- Added automatic port conflict resolution
+- New functions: find_free_port(), is_port_available()
+- Modules now check port availability before starting:
+  * If configured port is busy, automatically finds next free port
+  * Logs show which port is actually used
+  * Web UI, REST API, HMI, Engineering all support auto-fallback
+- Example: If 8090 is busy, Web UI automatically uses 8091
+- Prevents 'Address already in use' errors
+- User sees actual port in module status
+
 * Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 1.0.0-4
 - Added systemd services for auto-start:
   * plcbridge-web.service (Web Dashboard on port 8090)

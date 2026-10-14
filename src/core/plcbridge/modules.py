@@ -89,6 +89,32 @@ class ModuleInfo:
         }
 
 
+def find_free_port(start_port: int, max_attempts: int = 100) -> Optional[int]:
+    """Find a free port starting from start_port."""
+    import socket
+    for port in range(start_port, start_port + max_attempts):
+        try:
+            with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+                s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+                s.bind(("0.0.0.0", port))
+                return port
+        except OSError:
+            continue
+    return None
+
+
+def is_port_available(port: int, host: str = "0.0.0.0") -> bool:
+    """Check if a port is available."""
+    import socket
+    try:
+        with socket.socket(socket.AF_INET, socket.SOCK_STREAM) as s:
+            s.setsockopt(socket.SOL_SOCKET, socket.SO_REUSEADDR, 1)
+            s.bind((host, port))
+            return True
+    except OSError:
+        return False
+
+
 class Module:
     """Base class for all PLC-Bridge modules."""
 
@@ -98,6 +124,7 @@ class Module:
         self._thread: Optional[threading.Thread] = None
         self._stop_event = threading.Event()
         self._config: dict = {}
+        self._actual_port: Optional[int] = None
 
     @property
     def manager(self) -> "ModuleManager":
@@ -107,6 +134,11 @@ class Module:
     def config(self) -> dict:
         return self._config
 
+    @property
+    def actual_port(self) -> Optional[int]:
+        """The actual port the module is running on (may differ from configured)."""
+        return self._actual_port or self.info.port
+
     def set_manager(self, manager: "ModuleManager"):
         self._manager = manager
 
@@ -114,6 +146,29 @@ class Module:
         """Configure the module."""
         self._config = config
         self.info.config = config
+
+    def check_port_available(self, port: int = None) -> tuple[bool, Optional[int]]:
+        """Check if port is available. Returns (available, suggested_port).
+        
+        If the configured port is not available, automatically finds
+        the next free port.
+        """
+        configured_port = port or self.info.port or self.config.get("port", 8090)
+        host = self.config.get("host", "0.0.0.0")
+        
+        if is_port_available(configured_port, host):
+            return True, configured_port
+        
+        # Port is busy, find alternative
+        log.warning("Port %d is busy, searching for alternative...", configured_port)
+        free_port = find_free_port(configured_port + 1)
+        if free_port:
+            log.info("Found free port: %d (instead of %d)", free_port, configured_port)
+            self.info.port = free_port
+            self._actual_port = free_port
+            return True, free_port
+        
+        return False, None
 
     def start(self) -> bool:
         """Start the module. Override in subclasses."""
@@ -234,7 +289,7 @@ class ModuleManager:
             requires=["core"],
         ), OPCUAClientModule)
 
-        # REST API
+        # REST API (Port 8089, auto-fallback if busy)
         self.register_module(ModuleInfo(
             id="rest-api",
             name="REST API",
@@ -246,7 +301,7 @@ class ModuleManager:
             url="/api",  # Relative path - will be rewritten by JS
         ), RestAPIModule)
 
-        # Web UI (Dashboard)
+        # Web UI (Dashboard) - Port 8090, auto-fallback if busy
         self.register_module(ModuleInfo(
             id="web-ui",
             name="Web Dashboard",
@@ -258,7 +313,7 @@ class ModuleManager:
             url="/",  # Relative path - current page
         ), WebUIModule)
 
-        # HMI (soft dependency on mqtt)
+        # HMI (soft dependency on mqtt) - Port 8088, auto-fallback if busy
         self.register_module(ModuleInfo(
             id="hmi",
             name="HMI Dashboard",
@@ -270,7 +325,7 @@ class ModuleManager:
             url="/",  # Relative path - will be rewritten by JS
         ), HMIModule)
 
-        # Engineering Editor
+        # Engineering Editor - Port 8080, auto-fallback if busy
         self.register_module(ModuleInfo(
             id="engineering",
             name="Engineering Editor",
@@ -578,7 +633,16 @@ class RestAPIModule(Module):
     def start(self) -> bool:
         try:
             from .rest_bridge import OPCRestBridge, RestBridgeConfig
-            port = self.config.get("port", 8089)
+            
+            # Check if port is available
+            available, actual_port = self.check_port_available()
+            if not available:
+                log.error("No free port found for REST API")
+                self.info.state = ModuleState.ERROR
+                self.info.error = "No free port available"
+                return False
+            
+            port = actual_port
             config = RestBridgeConfig(
                 host=self.config.get("host", "0.0.0.0"),
                 port=port,
@@ -593,6 +657,8 @@ class RestAPIModule(Module):
             return True
         except Exception as e:
             log.error("REST API start failed: %s", e)
+            self.info.state = ModuleState.ERROR
+            self.info.error = str(e)
             return False
 
     def stop(self) -> bool:
@@ -607,10 +673,24 @@ class WebUIModule(Module):
     def start(self) -> bool:
         try:
             from .web_ui import run_web_ui
-            port = self.config.get("port", 8090)
+            
+            # Check if port is available, find alternative if needed
+            available, actual_port = self.check_port_available()
+            if not available:
+                log.error("No free port found for Web UI")
+                self.info.state = ModuleState.ERROR
+                self.info.error = "No free port available"
+                return False
+            
+            port = actual_port
+            host = self.config.get("host", "0.0.0.0")
+            
+            log.info("Starting Web UI on port %d (requested: %s)", 
+                     port, self.config.get("port", 8090))
+            
             self.run_background(
                 lambda: run_web_ui(
-                    host=self.config.get("host", "0.0.0.0"),
+                    host=host,
                     port=port,
                     manager=self.manager,
                 ),
@@ -621,6 +701,8 @@ class WebUIModule(Module):
             return True
         except Exception as e:
             log.error("Web UI start failed: %s", e)
+            self.info.state = ModuleState.ERROR
+            self.info.error = str(e)
             return False
 
 
@@ -630,7 +712,16 @@ class HMIModule(Module):
     def start(self) -> bool:
         try:
             from .hmi_server import run_hmi
-            port = self.config.get("port", 8088)
+            
+            # Check if port is available
+            available, actual_port = self.check_port_available()
+            if not available:
+                log.error("No free port found for HMI")
+                self.info.state = ModuleState.ERROR
+                self.info.error = "No free port available"
+                return False
+            
+            port = actual_port
             host = self.config.get("host", "0.0.0.0")
             self.run_background(
                 lambda: run_hmi(
@@ -650,6 +741,8 @@ class HMIModule(Module):
             return True
         except Exception as e:
             log.error("HMI start failed: %s", e)
+            self.info.state = ModuleState.ERROR
+            self.info.error = str(e)
             return False
 
 
@@ -666,7 +759,16 @@ class EngineeringModule(Module):
                 sys.path.insert(0, eng_path)
             
             from plcbridge_eng.server import serve
-            port = self.config.get("port", 8080)
+            
+            # Check if port is available
+            available, actual_port = self.check_port_available()
+            if not available:
+                log.error("No free port found for Engineering Editor")
+                self.info.state = ModuleState.ERROR
+                self.info.error = "No free port available"
+                return False
+            
+            port = actual_port
             cycle_ms = self.config.get("cycle_ms", 50)
             
             def run():
@@ -684,6 +786,8 @@ class EngineeringModule(Module):
             return True
         except Exception as e:
             log.error("Engineering editor start failed: %s", e)
+            self.info.state = ModuleState.ERROR
+            self.info.error = str(e)
             return False
 
 
