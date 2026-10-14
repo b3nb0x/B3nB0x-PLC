@@ -117,7 +117,65 @@ mosquitto_sub -h localhost -t 'plcbridge/#' -v
 - Schalter/Taster
 - MQTT-over-WebSocket
 
-## 7. Nützliche Befehle
+## 7. 🔄 Import & Discovery (NEU!)
+
+### Home Assistant Konfiguration importieren
+
+Wenn du bereits Home Assistant mit Modbus-Integration nutzt (z.B. aus dem
+[Controll_Logo](https://github.com/b3n-secu/Controll_Logo) Projekt), kannst du
+diese direkt importieren:
+
+```bash
+# Einzelne Datei importieren
+plcbridge import-ha /pfad/zu/modbus.yaml -o /etc/plcbridge/plcbridge.yaml
+
+# Ganzes Controll_Logo Projekt importieren (alle YAML-Dateien)
+plcbridge convert-logo ~/Controll_Logo/"Logo Modbus/" -o /etc/plcbridge/plcbridge.yaml
+```
+
+**Was wird konvertiert:**
+- `sensors:` → PLC-Bridge Register (lesbar)
+- `binary_sensors:` → Boolean Register (lesbar)
+- `switches:` → Boolean Register (lesbar + schreibbar)
+- `scale`, `offset`, `unit_of_measurement` werden übernommen
+- LOGO! Geräte (Port 510) werden automatisch erkannt
+
+### Netzwerk-Scan nach LOGO!/Modbus/S7 Geräten
+
+```bash
+# Einzelne IP scannen
+plcbridge discover 192.168.178.201
+
+# Ganzes Subnetz scannen
+plcbridge discover 192.168.178.0/24
+
+# Mehrere Ziele
+plcbridge discover 192.168.178.0/24 192.168.1.0/24
+
+# Mit Ausgabe-Datei (generiert Config-Template)
+plcbridge discover 192.168.178.0/24 -o /etc/plcbridge/plcbridge.yaml
+```
+
+**Erkannte Ports:**
+- `510` → LOGO! Modbus (mit `logo_mode: true`)
+- `502` → Standard Modbus TCP
+- `102` → S7 (Siemens, inkl. LOGO! S7)
+
+### Beispiel: Kompletter Workflow
+
+```bash
+# 1. Bestehende HA-Config importieren
+plcbridge import-ha ~/Controll_Logo/"Logo Modbus/Logo_modbus.yaml" \
+  -o /etc/plcbridge/plcbridge.yaml
+
+# 2. Service neu starten
+sudo systemctl restart plcbridge
+
+# 3. Werte beobachten
+mosquitto_sub -h localhost -t 'plcbridge/#' -v
+```
+
+## 8. Nützliche Befehle
 
 ```bash
 # Hilfe anzeigen
