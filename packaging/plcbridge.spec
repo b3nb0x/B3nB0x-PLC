@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        3%{?dist}
+Release:        4%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -97,9 +97,11 @@ chmod 755 %{buildroot}%{_bindir}/plcbridge-web
 mkdir -p %{buildroot}%{_sysconfdir}/plcbridge
 install -m 644 packaging/plcbridge.example.yaml %{buildroot}%{_sysconfdir}/plcbridge/plcbridge.yaml.example
 
-# Systemd service
+# Systemd services
 mkdir -p %{buildroot}/usr/lib/systemd/system
 install -m 644 packaging/plcbridge.service %{buildroot}/usr/lib/systemd/system/plcbridge.service
+install -m 644 packaging/plcbridge-web.service %{buildroot}/usr/lib/systemd/system/plcbridge-web.service
+install -m 644 packaging/plcbridge-rest-api.service %{buildroot}/usr/lib/systemd/system/plcbridge-rest-api.service
 
 # State directory
 mkdir -p %{buildroot}/var/lib/plcbridge
@@ -139,20 +141,44 @@ chown -R plcbridge:plcbridge /var/lib/plcbridge 2>/dev/null || true
 # Reload systemd
 systemctl daemon-reload >/dev/null 2>&1 || true
 
+# Enable and start web dashboard (auto-start on boot)
+systemctl enable plcbridge-web >/dev/null 2>&1 || true
+systemctl start plcbridge-web >/dev/null 2>&1 || true
+
+# Enable and start REST API
+systemctl enable plcbridge-rest-api >/dev/null 2>&1 || true
+systemctl start plcbridge-rest-api >/dev/null 2>&1 || true
+
+# Get server IP for display
+SERVER_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
+[ -z "$SERVER_IP" ] && SERVER_IP="localhost"
+
 # Welcome message
 echo ""
 echo "╔══════════════════════════════════════════════════════════════╗"
-echo "║          PLC-Bridge v0.1.0 erfolgreich installiert!          ║"
+echo "║          PLC-Bridge erfolgreich installiert!                 ║"
 echo "╚══════════════════════════════════════════════════════════════╝"
 echo ""
 echo "📖 Nächste Schritte:"
 echo "   1. Konfiguration anpassen:  sudo nano /etc/plcbridge/plcbridge.yaml"
-echo "   2. Service starten:         sudo systemctl enable --now plcbridge"
-echo "   3. Einweisung anzeigen:     plcbridge quickstart"
+echo "   2. Einweisung anzeigen:     plcbridge quickstart"
 echo ""
-echo "🌐 Web-Interfaces:"
-echo "   Engineering Editor:  plcbridge-eng --port 8080"
-echo "   HMI Dashboard:       plcbridge-hmi"
+echo "🌐 Web Dashboard (automatisch gestartet):"
+echo "   Lokal:    http://localhost:8090"
+if [ "$SERVER_IP" != "localhost" ]; then
+    echo "   Netzwerk: http://${SERVER_IP}:8090"
+fi
+echo ""
+echo "🔌 REST API (automatisch gestartet):"
+echo "   Lokal:    http://localhost:8089/api"
+if [ "$SERVER_IP" != "localhost" ]; then
+    echo "   Netzwerk: http://${SERVER_IP}:8089/api"
+fi
+echo ""
+echo "🛠️  Dienste verwalten:"
+echo "   sudo systemctl status plcbridge-web"
+echo "   sudo systemctl restart plcbridge-web"
+echo "   sudo systemctl stop plcbridge-web"
 echo ""
 echo "📚 Dokumentation: /usr/share/doc/plcbridge/QUICKSTART.md"
 echo ""
@@ -180,6 +206,8 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %dir %{_sysconfdir}/plcbridge
 %config(noreplace) %{_sysconfdir}/plcbridge/plcbridge.yaml.example
 /usr/lib/systemd/system/plcbridge.service
+/usr/lib/systemd/system/plcbridge-web.service
+/usr/lib/systemd/system/plcbridge-rest-api.service
 %dir /var/lib/plcbridge
 %{_datadir}/plcbridge/hmi.py
 %dir %{_datadir}/node-red/plcbridge
@@ -190,6 +218,16 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-4
+- Added systemd services for auto-start:
+  * plcbridge-web.service (Web Dashboard on port 8090)
+  * plcbridge-rest-api.service (REST API on port 8089)
+- Services bind to 0.0.0.0 (accessible from network)
+- Auto-enabled and started on installation
+- Installation shows network IP for remote access
+- Added service management instructions to welcome message
+- Fixed: Server now starts automatically on boot
+
 * Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-3
 - Fixed: Module toggle failures (homeassistant, nodered, engineering, hmi)
 - MQTT module now always enabled (runs in core daemon)
