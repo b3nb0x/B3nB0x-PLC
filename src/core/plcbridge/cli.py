@@ -344,6 +344,113 @@ def cmd_modules(args):
         print(f"{'✅' if success else '❌'} Module {args.module} {'deaktiviert' if success else 'konnte nicht deaktiviert werden'}")
 
 
+def cmd_project(args):
+    """Project management (TIA Portal style)."""
+    from .project import get_project_manager, Project, PROJECT_EXT
+    import os
+
+    pm = get_project_manager(args.dir)
+
+    if args.action == "new":
+        if not args.name:
+            print("❌ Bitte Projekt-Namen angeben: plcbridge project new <name>")
+            sys.exit(1)
+        
+        print(f"📁 Erstelle neues Projekt: {args.name}")
+        print(f"   Template: {args.template}")
+        
+        proj = pm.create_project(args.name, template=args.template)
+        
+        # Save to file
+        filename = f"{args.name.replace(' ', '_')}{PROJECT_EXT}"
+        path = os.path.join(pm.projects_dir, filename)
+        proj.save(path)
+        
+        print(f"\n✅ Projekt erstellt: {path}")
+        print(f"\n📊 Inhalt:")
+        print(f"   Geräte:    {len(proj.devices)}")
+        print(f"   Blöcke:    {len(proj.blocks)}")
+        print(f"   Variablen: {len(proj.variables)}")
+        print(f"\n💡 Nächste Schritte:")
+        print(f"   1. Projekt öffnen:  plcbridge project open {path}")
+        print(f"   2. Im Web UI:      plcbridge web")
+        print(f"   3. Projekt starten: plcbridge project run {path}")
+
+    elif args.action == "open":
+        if not args.name:
+            print("❌ Bitte Projekt-Datei angeben: plcbridge project open <file>")
+            sys.exit(1)
+        
+        proj = pm.open_project(args.name)
+        summary = proj.get_summary()
+        print(f"📂 Projekt geöffnet: {summary['name']}")
+        print(f"   Version: {summary['version']}")
+        print(f"   Geräte: {summary['stats']['devices']}")
+        print(f"   Blöcke: {summary['stats']['blocks']}")
+        print(f"   Variablen: {summary['stats']['variables']}")
+
+    elif args.action == "list":
+        projects = pm.list_projects()
+        recent = pm.list_recent()
+        
+        print(f"📁 Verfügbare Projekte ({len(projects)}):\n")
+        for p in projects:
+            print(f"  📄 {p['name']} v{p['version']}")
+            print(f"     Geräte: {p['stats']['devices']}, Blöcke: {p['stats']['blocks']}, Variablen: {p['stats']['variables']}")
+            print(f"     {p['file_path']}")
+            print()
+        
+        if recent:
+            print(f"🕐 Zuletzt verwendet ({len(recent)}):")
+            for r in recent[:5]:
+                print(f"  • {r['name']} - {r['path']}")
+
+    elif args.action == "info":
+        if not args.name:
+            print("❌ Bitte Projekt-Datei angeben: plcbridge project info <file>")
+            sys.exit(1)
+        
+        proj = Project.load(args.name)
+        summary = proj.get_summary()
+        
+        print(f"📋 Projekt: {summary['name']}")
+        print(f"   ID:       {summary['id']}")
+        print(f"   Version:  {summary['version']}")
+        print(f"   Autor:    {summary['author']}")
+        print(f"   Erstellt: {summary['created']}")
+        print(f"   Geändert: {summary['modified']}")
+        print(f"\n   📱 Geräte ({summary['stats']['devices']}):")
+        for d in proj.devices:
+            print(f"      • {d.name} ({d.type}) @ {d.host}:{d.port}")
+        print(f"\n   📝 Blöcke ({summary['stats']['blocks']}):")
+        for b in proj.blocks:
+            print(f"      • {b.type}{b.number}: {b.name} [{b.language}]")
+        print(f"\n   🏷️  Variablen ({summary['stats']['variables']}):")
+        for v in proj.variables:
+            print(f"      • {v.name}: {v.data_type} @ {v.address}")
+
+    elif args.action == "run":
+        if not args.name:
+            print("❌ Bitte Projekt-Datei angeben: plcbridge project run <file>")
+            sys.exit(1)
+        
+        proj = Project.load(args.name)
+        config = proj.to_plcbridge_config()
+        
+        # Save temp config and run
+        import tempfile
+        with tempfile.NamedTemporaryFile(mode="w", suffix=".yaml", delete=False) as f:
+            import yaml
+            yaml.dump(config, f, default_flow_style=False)
+            temp_config = f.name
+        
+        print(f"🚀 Starte Projekt: {proj.name}")
+        print(f"   Geräte: {len(config['devices'])}")
+        
+        from .daemon import run
+        run(temp_config)
+
+
 def main():
     ap = argparse.ArgumentParser(
         prog="plcbridge",
@@ -415,6 +522,13 @@ def main():
     modules_parser.add_argument("action", choices=["list", "enable", "disable", "status"], help="Aktion")
     modules_parser.add_argument("module", nargs="?", help="Module ID (für enable/disable)")
 
+    # Project Management (TIA Portal style)
+    proj_parser = subparsers.add_parser("project", help="Projekt verwalten (TIA Portal style)")
+    proj_parser.add_argument("action", choices=["new", "open", "list", "info", "save", "run"], help="Aktion")
+    proj_parser.add_argument("name", nargs="?", help="Projekt-Name oder Datei-Pfad")
+    proj_parser.add_argument("--template", "-t", default="empty", choices=["empty", "s7_1500", "logo", "modbus"], help="Projekt-Template")
+    proj_parser.add_argument("--dir", "-d", help="Projekt-Verzeichnis")
+
     args = ap.parse_args()
 
     # Handle subcommands
@@ -452,6 +566,10 @@ def main():
 
     if args.command == "modules":
         cmd_modules(args)
+        sys.exit(0)
+
+    if args.command == "project":
+        cmd_project(args)
         sys.exit(0)
 
     # No subcommand - daemon mode or help

@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        0.1.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -190,6 +190,18 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 0.1.0-7
+- Added project management system (project.py) - TIA Portal style!
+- Create/open/save projects (.plcproj format)
+- Project templates: empty, s7_1500, logo, modbus
+- Project contains: devices, program blocks, variables/tags
+- Tag table with address parsing (DB, I/O, M)
+- Recent projects list
+- New command: plcbridge project (new/open/list/info/save/run)
+- Project-to-config conversion for runtime
+- 27 new tests for project system (82 total)
+- Added ROADMAP_TIA_ALTERNATIVE.md
+
 * Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 0.1.0-6
 - Added modular plugin system (modules.py)
 - 15 modules: core, mqtt, opcua-server, opcua-client, rest-api,
