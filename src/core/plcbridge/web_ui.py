@@ -1071,6 +1071,42 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 self._send_html(get_dashboard_html(manager))
                 return
 
+            # Projects page (Step 1: Project Management UI)
+            if path == "/projects":
+                from .project_ui import get_projects_page_html
+                from .project import get_project_manager
+                pm = get_project_manager()
+                self._send_html(get_projects_page_html(pm))
+                return
+
+            # Project detail page
+            if path.startswith("/projects/"):
+                from .project_ui import get_project_detail_html
+                from .project import get_project_manager
+                project_id = path.split("/")[-1]
+                pm = get_project_manager()
+                self._send_html(get_project_detail_html(pm, project_id))
+                return
+            
+            # Hardware Configurator (Step 2)
+            if path == "/hardware":
+                from .hardware_config import get_hardware_config_html
+                self._send_html(get_hardware_config_html())
+                return
+            
+            # LAD Editor (Step 3)
+            if path == "/lad":
+                from .lad_editor import get_lad_editor_html
+                self._send_html(get_lad_editor_html())
+                return
+            
+            # Online Diagnostics (Step 4)
+            if path == "/online":
+                from .online_diag import get_online_diag_html, get_diagnostics
+                diag = get_diagnostics()
+                self._send_html(get_online_diag_html(diag))
+                return
+
             # Modules page (same as dashboard for now)
             if path == "/modules":
                 self._send_html(get_dashboard_html(manager))
@@ -1089,6 +1125,55 @@ class WebUIHandler(BaseHTTPRequestHandler):
                     "success": True,
                     "modules": manager.list_modules_dict(category),
                 })
+                return
+            
+            # API: List projects (Step 1)
+            if path == "/api/projects":
+                from .project import get_project_manager
+                pm = get_project_manager()
+                self._send_json({
+                    "success": True,
+                    "projects": pm.list_projects(),
+                    "recent": pm.list_recent(),
+                })
+                return
+            
+            # API: Get project (Step 1)
+            if path.startswith("/api/projects/"):
+                from .project import get_project_manager, Project
+                project_id = path.split("/")[-1]
+                pm = get_project_manager()
+                for p in pm.list_projects():
+                    if p["id"] == project_id:
+                        project = Project.load(p["file_path"])
+                        self._send_json({
+                            "success": True,
+                            "project": project.to_dict(),
+                        })
+                        return
+                self._send_error("Project not found", 404)
+                return
+            
+            # API: Hardware library (Step 2)
+            if path == "/api/hardware/library":
+                from .hardware_config import handle_hardware_api
+                status, data = handle_hardware_api(path, "GET", {})
+                self._send_json(data, status)
+                return
+            
+            # API: LAD library (Step 3)
+            if path == "/api/lad/library":
+                from .lad_editor import handle_lad_api
+                status, data = handle_lad_api(path, "GET", {})
+                self._send_json(data, status)
+                return
+            
+            # API: Online diagnostics (Step 4)
+            if path.startswith("/api/online"):
+                from .online_diag import handle_online_api, get_diagnostics
+                diag = get_diagnostics()
+                status, data = handle_online_api(path, "GET", {}, diag)
+                self._send_json(data, status)
                 return
 
             # API: Module info
@@ -1116,6 +1201,41 @@ class WebUIHandler(BaseHTTPRequestHandler):
         manager = self.manager
 
         try:
+            # Project API (Step 1)
+            if path.startswith("/api/projects"):
+                from .project_ui import handle_project_api
+                from .project import get_project_manager
+                pm = get_project_manager()
+                body = self._read_body()
+                status, data = handle_project_api(path, "POST", body, pm)
+                self._send_json(data, status)
+                return
+            
+            # Hardware Config API (Step 2)
+            if path.startswith("/api/hardware"):
+                from .hardware_config import handle_hardware_api
+                body = self._read_body()
+                status, data = handle_hardware_api(path, "POST", body)
+                self._send_json(data, status)
+                return
+            
+            # LAD Editor API (Step 3)
+            if path.startswith("/api/lad"):
+                from .lad_editor import handle_lad_api
+                body = self._read_body()
+                status, data = handle_lad_api(path, "POST", body)
+                self._send_json(data, status)
+                return
+            
+            # Online Diagnostics API (Step 4)
+            if path.startswith("/api/online"):
+                from .online_diag import handle_online_api, get_diagnostics
+                diag = get_diagnostics()
+                body = self._read_body()
+                status, data = handle_online_api(path, "POST", body, diag)
+                self._send_json(data, status)
+                return
+
             # Enable module
             if path.startswith("/api/modules/") and path.endswith("/enable"):
                 module_id = path.split("/")[3]
