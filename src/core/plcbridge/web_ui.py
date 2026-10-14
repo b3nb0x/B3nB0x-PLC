@@ -1142,6 +1142,18 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 from .multiuser import get_multiuser_html
                 self._send_html(get_multiuser_html())
                 return
+            
+            # SFC Editor (v1.0.0)
+            if path == "/sfc":
+                from .sfc_editor import get_sfc_editor_html
+                self._send_html(get_sfc_editor_html())
+                return
+            
+            # Deployment (v1.0.0)
+            if path == "/deployment":
+                from .deployment import get_deployment_html
+                self._send_html(get_deployment_html())
+                return
 
             # Modules page (same as dashboard for now)
             if path == "/modules":
@@ -1253,6 +1265,20 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 status, data = handle_multiuser_api(path, "GET", {})
                 self._send_json(data, status)
                 return
+            
+            # API: SFC (v1.0.0)
+            if path.startswith("/api/sfc"):
+                from .sfc_editor import handle_sfc_api
+                status, data = handle_sfc_api(path, "GET", {})
+                self._send_json(data, status)
+                return
+            
+            # API: Deployment (v1.0.0)
+            if path.startswith("/api/deployment"):
+                from .deployment import handle_deployment_api
+                status, data = handle_deployment_api(path, "GET", {})
+                self._send_json(data, status)
+                return
 
             # API: Module info
             if path.startswith("/api/modules/"):
@@ -1359,6 +1385,22 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 from .multiuser import handle_multiuser_api
                 body = self._read_body()
                 status, data = handle_multiuser_api(path, "POST", body)
+                self._send_json(data, status)
+                return
+            
+            # SFC Editor API (v1.0.0)
+            if path.startswith("/api/sfc"):
+                from .sfc_editor import handle_sfc_api
+                body = self._read_body()
+                status, data = handle_sfc_api(path, "POST", body)
+                self._send_json(data, status)
+                return
+            
+            # Deployment API (v1.0.0)
+            if path.startswith("/api/deployment"):
+                from .deployment import handle_deployment_api
+                body = self._read_body()
+                status, data = handle_deployment_api(path, "POST", body)
                 self._send_json(data, status)
                 return
 
