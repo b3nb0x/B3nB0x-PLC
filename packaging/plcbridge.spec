@@ -4,8 +4,8 @@
 %define _python3_sitelib /usr/lib/python3/dist-packages
 
 Name:           plcbridge
-Version:        0.1.0
-Release:        10%{?dist}
+Version:        1.0.0
+Release:        1%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -190,6 +190,32 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-1
+- 🎉 v1.0.0 RELEASE - Vollwertige TIA Portal Alternative!
+- v0.9.0 übersprungen: "Größere Änderungen vorgenommen"
+- SFC Editor (sfc_editor.py):
+  * Sequential Function Chart / Ablaufsprache / GRAFCET
+  * Die 5. IEC 61131-3 Sprache (komplett!)
+  * Steps, Transitions, Actions, Branches, Jumps
+  * 10 Action Types (N, S, R, P, D, L, SL, DS, SD, P1, P0)
+  * Alternative & Parallel Branches
+  * Export to Structured Text (CASE statement)
+  * SVG-based graphical editor
+- Deployment System (deployment.py):
+  * Upload/Download to/from real PLCs
+  * Compare Online vs Offline
+  * RUN/STOP mode control
+  * Backup/Restore
+  * S7, Modbus, OPC-UA support
+  * Progress tracking
+- All 5 IEC 61131-3 Languages now supported:
+  ✅ ST (Structured Text)
+  ✅ LAD (Ladder Diagram / Kontaktplan)
+  ✅ FBD (Function Block Diagram)
+  ✅ SFC (Sequential Function Chart) ← NEU!
+  ✅ IL (Instruction List) - via ST export
+- 11 new tests for v1.0.0 features (135 total)
+
 * Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 0.1.0-10
 - v0.8.0: Libraries, Versioning (Git), Multiuser/Teamwork
 - Library System (library.py):
