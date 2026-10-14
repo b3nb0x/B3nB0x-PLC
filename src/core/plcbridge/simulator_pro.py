@@ -547,7 +547,7 @@ def get_simulator_html() -> str:
                 <button class="btn btn-success btn-sm" onclick="startPLC('{plc['id']}')">▶️ Start</button>
                 <button class="btn btn-secondary btn-sm" onclick="stopPLC('{plc['id']}')">⏹️ Stop</button>
                 <button class="btn btn-primary btn-sm" onclick="showIO('{plc['id']}')">📊 I/O</button>
-                <a href="http://localhost:8080" target="_blank" class="btn btn-secondary btn-sm">🌐 Webserver</a>
+                <a href="#" data-port="8080" target="_blank" class="btn btn-secondary btn-sm link-external">🌐 Webserver</a>
             </div>
         </div>
         """

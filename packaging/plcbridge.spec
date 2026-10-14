@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        6%{?dist}
+Release:        8%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -221,6 +221,22 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 1.0.0-8
+- Fixed: HMI server argument error (--host not supported)
+- Fixed: HMI fallback page links (localhost → dynamic IP)
+- Fixed: Simulator Webserver link (localhost → dynamic IP)
+- HMI now starts correctly and shows real HMI dashboard
+- All links use window.location.hostname for dynamic IP
+- Tested: HMI accessible at http://10.0.0.119:8088
+
+* Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 1.0.0-7
+- Fixed: HMI fallback page links (localhost → dynamic IP)
+- Fixed: Simulator Webserver link (localhost → dynamic IP)
+- HMI page now uses JavaScript to build Dashboard link
+- All links use current hostname/IP automatically
+- Added link-external class with data-port attributes
+- Tested: Links work from http://10.0.0.119:8090
+
 * Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 1.0.0-6
 - Fixed: Permission denied error in plcbridge-web service
 - /etc/plcbridge/ now owned by plcbridge user (was root)
