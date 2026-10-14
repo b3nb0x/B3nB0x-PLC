@@ -1,78 +1,100 @@
-# PLC-Bridge RPM — Installation & Test
+# PLC-Bridge RPM Installation
 
-Paket: `plcbridge-0.1.0-1.noarch.rpm` (24 KB, 32 Dateien, noarch)
-
-## Installation (Fedora / RHEL / CentOS / openSUSE)
+## Schnellstart (Fedora/RHEL/CentOS)
 
 ```bash
-# Abhängigkeiten (falls dnf sie nicht automatisch auflöst):
-sudo dnf install python3-pyyaml python3-paho-mqtt python3-pymodbus python3-snap7
+# Abhängigkeiten installieren
+sudo dnf install python3 python3-pyyaml python3-paho-mqtt python3-pymodbus mosquitto
 
-# Installation:
-sudo dnf install ./plcbridge-0.1.0-1.noarch.rpm
-# bzw. auf älteren Systemen:
-sudo rpm -ivh plcbridge-0.1.0-1.noarch.rpm
+# Optional: python3-snap7 (für S7/LOGO! Unterstützung)
+# Auf Fedora: sudo dnf install python3-snap7
+# Oder via pip: pip3 install --user python-snap7
+
+# RPM installieren
+sudo dnf install ./plcbridge-0.1.0-2.noarch.rpm
+
+# Service aktivieren und starten
+sudo systemctl enable --now plcbridge
+
+# Status prüfen
+sudo systemctl status plcbridge
 ```
 
-Das `%post`-Scriptlet legt automatisch den Systemuser `plcbridge` an.
-
-## Was installiert wird
-
-| Pfad | Inhalt |
-|---|---|
-| `/usr/bin/plcbridge` | Daemon-Startskript |
-| `/usr/bin/plcbridge-sim` | Soft-SPS-Simulator |
-| `/usr/bin/plcbridge-eng` | Engineering-Webserver (ST-Editor) |
-| `/usr/bin/plcbridge-hmi` | Web-HMI-Dashboard |
-| `/usr/lib/plcbridge/plcbridge/` | Kern-Python-Paket |
-| `/usr/lib/plcbridge/plcbridge_eng/` | Engineering-Modul (Parser + Runtime) |
-| `/etc/plcbridge/plcbridge.yaml.example` | Beispielkonfiguration |
-| `/usr/lib/systemd/system/plcbridge.service` | systemd-Unit (hardened) |
-| `/usr/share/node-red/plcbridge/` | Node-RED-Paletten-Dateien |
-| `/usr/share/hass-custom-components/plcbridge/` | Home-Assistant-Integration |
-| `/usr/share/plcbridge/hmi.py` | HMI-Server |
-| `/var/lib/plcbridge/` | Runtime-Datenverzeichnis |
-
-## Erster Test
+## Installation auf Ubuntu/Debian
 
 ```bash
-# 1. Konfiguration anlegen (erstmal ohne echte SPS: Simulator)
-sudo cp /etc/plcbridge/plcbridge.yaml.example /etc/plcbridge/plcbridge.yaml
-sudo editor /etc/plcbridge/plcbridge.yaml   # Geräte-IPs anpassen
+# Abhängigkeiten installieren
+sudo apt install python3 python3-yaml python3-paho-mqtt python3-pymodbus mosquitto
+pip3 install --break-system-packages python-snap7
 
-# 2. Ohne Hardware testen — Simulator starten:
-plcbridge-sim --modbus-port 1502 &
-# in der Config ein Modbus-Gerät auf 127.0.0.1:1502 eintragen
+# RPM installieren (mit --nodeps wegen unterschiedlicher Paketnamen)
+sudo rpm -ivh --nodeps ./plcbridge-0.1.0-2.noarch.rpm
 
-# 3. Daemon starten:
+# Service aktivieren und starten
 sudo systemctl enable --now plcbridge
-systemctl status plcbridge
-journalctl -u plcbridge -f          # Live-Log
+```
 
-# 4. Engineering-Editor öffnen:  http://127.0.0.1:8080
+## Konfiguration
+
+Die Konfiguration liegt unter `/etc/plcbridge/plcbridge.yaml`.
+Bei der Installation wird automatisch eine Beispiel-Konfiguration erstellt.
+
+```bash
+# Konfiguration bearbeiten
+sudo nano /etc/plcbridge/plcbridge.yaml
+
+# Service neu starten
+sudo systemctl restart plcbridge
+```
+
+## Verwendung
+
+```bash
+# Haupt-Daemon (als Service)
+sudo systemctl start plcbridge
+
+# Simulator starten (zum Testen)
+plcbridge-sim --modbus-port 5020
+
+# Engineering Editor (Web-UI auf Port 8080)
 plcbridge-eng --port 8080
 
-# 5. HMI öffnen:  http://127.0.0.1:8088
-plcbridge-hmi --port 8088
+# HMI Dashboard (Web-UI auf Port 8088)
+plcbridge-hmi
+
+# CLI Hilfe
+plcbridge --help
 ```
 
-## MQTT prüfen
+## MQTT Topics
 
+Nach dem Start werden folgende Topics publiziert:
+
+```
+plcbridge/<device>/<register>     {"value": <wert>}
+plcbridge/<device>/status         online|offline
+```
+
+Mit `mosquitto_sub` testen:
 ```bash
-sudo dnf install mosquitto
-mosquitto_sub -t 'plcbridge/#' -v   # sieht State- und Discovery-Nachrichten
+mosquitto_sub -h localhost -t 'plcbridge/#' -v
 ```
 
 ## Deinstallation
 
 ```bash
-sudo dnf remove plcbridge      # stoppt & deaktiviert den Service (preun)
+sudo systemctl stop plcbridge
+sudo systemctl disable plcbridge
+sudo rpm -e plcbridge        # Fedora/RHEL
+# oder
+sudo apt remove plcbridge    # Ubuntu (nach rpm -e)
 ```
 
 ## Bekannte Hinweise
 
 - **noarch**: läuft auf x86_64 und aarch64
-- Bei fehlendem `python3-snap7` in deiner Distro: `pip3 install --user python-snap7` und in der
-  Unit den Pfad ergänzen — der Daemon lädt snap7 lazy, Modbus funktioniert ohne
-- Das RPM ist unsigned (Testbuild); bei aktivierter `rpmostree`/Strict-GPG-Prüfung
-  ggf. `--nogpgcheck` verwenden
+- **Python-Pfad**: Module liegen unter `/usr/lib/plcbridge/python/`, die Binaries setzen PYTHONPATH automatisch
+- **Benutzer**: Der Service läuft als User `plcbridge` (wird automatisch erstellt)
+- **Config**: Wird bei der Installation automatisch aus `.example` erstellt
+- **OPC UA**: Optional, benötigt `python3-asyncua`
+- **S7/LOGO!**: Benötigt `python-snap7` (pip install python-snap7)

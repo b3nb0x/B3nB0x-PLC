@@ -1,5 +1,5 @@
 #!/usr/bin/env bash
-# Build .deb / .pkg.tar.zst / .rpm packages with fpm.
+# Build packages: RPM (via rpmbuild), DEB/Pacman (via fpm if available)
 set -euo pipefail
 cd "$(dirname "$0")/.."
 ROOT="$PWD"
@@ -8,62 +8,67 @@ OUT="$ROOT/dist"
 STAGE="$ROOT/dist/stage"
 mkdir -p "$OUT" "$STAGE"
 
-# --- stage core package layout (distro-agnostic) ---
-install -D -m 755 src/core/plcbridge/cli.py        "$STAGE/usr/lib/plcbridge/plcbridge/cli.py"
-cp -r src/core/plcbridge/*.py                     "$STAGE/usr/lib/plcbridge/plcbridge/"
-install -D -m 644 packaging/plcbridge.example.yaml "$STAGE/etc/plcbridge/plcbridge.yaml.example"
-install -D -m 644 packaging/plcbridge.service     "$STAGE/usr/lib/systemd/system/plcbridge.service"
-install -d "$STAGE/var/lib/plcbridge"
-install -d "$STAGE/usr/bin"
-cat > "$STAGE/usr/bin/plcbridge" <<'EOF'
+echo "== Building plcbridge v$VERSION =="
+
+# --- Build RPM with rpmbuild (recommended) ---
+if command -v rpmbuild >/dev/null 2>&1; then
+    echo ""
+    echo "--- Building RPM (rpmbuild) ---"
+    ./packaging/build-rpm.sh
+else
+    echo ""
+    echo "--- rpmbuild not found, skipping RPM build ---"
+    echo "    Install with: sudo apt install rpm rpm-build  (Ubuntu/Debian)"
+    echo "                  sudo dnf install rpm-build       (Fedora/RHEL)"
+fi
+
+# --- Build DEB/Pacman with fpm (optional) ---
+if command -v fpm >/dev/null 2>&1; then
+    echo ""
+    echo "--- Building DEB/Pacman (fpm) ---"
+
+    # --- stage package layout (distro-agnostic) ---
+    install -D -m 755 src/core/plcbridge/cli.py        "$STAGE/usr/lib/plcbridge/plcbridge/cli.py"
+    cp -r src/core/plcbridge/*.py                     "$STAGE/usr/lib/plcbridge/plcbridge/"
+    install -D -m 644 packaging/plcbridge.example.yaml "$STAGE/etc/plcbridge/plcbridge.yaml.example"
+    install -D -m 644 packaging/plcbridge.service     "$STAGE/usr/lib/systemd/system/plcbridge.service"
+    install -d "$STAGE/var/lib/plcbridge"
+    install -d "$STAGE/usr/bin"
+    cat > "$STAGE/usr/bin/plcbridge" <<'EOF'
 #!/usr/bin/env bash
 exec python3 -m plcbridge.cli "$@"
 EOF
-chmod 755 "$STAGE/usr/bin/plcbridge"
-cat > "$STAGE/usr/lib/plcbridge/plcbridge/__main__.py" <<'EOF'
-from plcbridge.cli import main
-main()
-EOF
-cat > "$STAGE/usr/lib/plcbridge/plcbridge/__init__.py" <<'EOF'
-__version__ = "0.1.0"
-EOF
-ln -sf /usr/lib/plcbridge/plcbridge "$STAGE/usr/lib/plcbridge/plcbridge_pkg"
-PYTHONPATH="$(dirname "$STAGE/usr/lib/plcbridge/plcbridge")"
+    chmod 755 "$STAGE/usr/bin/plcbridge"
 
-# --- stage node-red package ---
-install -d "$STAGE/usr/share/node-red/plcbridge"
-cp src/nodered/package.json "$STAGE/usr/share/node-red/plcbridge/"
+    # node-red
+    install -d "$STAGE/usr/share/node-red/plcbridge"
+    cp src/nodered/package.json "$STAGE/usr/share/node-red/plcbridge/"
 
-# --- stage home assistant integration ---
-install -d "$STAGE/usr/share/hass-custom-components/plcbridge"
-cp src/hass/custom_components/plcbridge/* "$STAGE/usr/share/hass-custom-components/plcbridge/"
+    # home assistant
+    install -d "$STAGE/usr/share/hass-custom-components/plcbridge"
+    cp src/hass/custom_components/plcbridge/* "$STAGE/usr/share/hass-custom-components/plcbridge/"
 
-# --- stage sim tool ---
-install -m 755 /dev/stdin "$STAGE/usr/bin/plcbridge-sim" <<EOF
-#!/usr/bin/env bash
-exec python3 "$STAGE/usr/lib/plcbridge/plcbridge/sim.py" "\$@"
-EOF
-sed -i "s|\$STAGE|$STAGE|g" "$STAGE/usr/bin/plcbridge-sim"
+    DEPS="python3,python3-yaml,python3-paho-mqtt,python3-pymodbus,python3-snap7"
 
-DEPS="python3,python3-yaml,python3-paho-mqtt,python3-pymodbus,python3-snap7"
+    build() {
+      local type="$1"; shift
+      fpm --input-type dir --output-type "$type" \
+          --name plcbridge --version "$VERSION" \
+          --maintainer "b3n-secu <65652306+b3n-secu@users.noreply.github.com>" \
+          --description "Open S7/Modbus-to-MQTT bridge with Home Assistant & Node-RED integration" \
+          --license MIT --url "https://github.com/b3n-secu/plcbridge" \
+          --depends "$DEPS" -f "$@" "$STAGE/=/"
+    }
 
-build() {
-  local type="$1"; shift
-  fpm --input-type dir --output-type "$type" \
-      --name plcbridge --version "$VERSION" \
-      --maintainer "PLC-Bridge Project <dev@plcbridge.local>" \
-      --description "Open S7/Modbus-to-MQTT bridge with Home Assistant & Node-RED integration (Siemens TIA/Step7 alternative)" \
-      --license MIT --url "https://github.com/plcbridge/plcbridge" \
-      --depends "$DEPS" -f "$@" "$STAGE/=/"
-}
-
-if command -v fpm >/dev/null; then
-  echo "== building packages (v$VERSION) =="
-  build deb  -p "$OUT/plcbridge_${VERSION}_all.deb"
-  build rpm  -p "$OUT/plcbridge-$VERSION-1.noarch.rpm"
-  build pacman -p "$OUT/plcbridge-$VERSION-any.pkg.tar.zst"
-  echo "== done: $OUT =="
+    build deb    -p "$OUT/plcbridge_${VERSION}_all.deb"
+    build pacman -p "$OUT/plcbridge-$VERSION-any.pkg.tar.zst"
 else
-  echo "fpm not found. Install with: gem install fpm  (or apt/dnf/pacman package 'fpm')"
-  echo "Staged tree is ready in $STAGE — usable directly."
+    echo ""
+    echo "--- fpm not found, skipping DEB/Pacman build ---"
+    echo "    Install with: gem install fpm  (or apt/dnf/pacman package 'fpm')"
 fi
+
+echo ""
+echo "== Build complete =="
+echo "Output directory: $OUT"
+ls -la "$OUT"/*.rpm "$OUT"/*.deb "$OUT"/*.zst 2>/dev/null || true
