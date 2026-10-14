@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        0.1.0
-Release:        9%{?dist}
+Release:        10%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -190,6 +190,30 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 0.1.0-10
+- v0.8.0: Libraries, Versioning (Git), Multiuser/Teamwork
+- Library System (library.py):
+  * Global library manager (install, update, remove, search)
+  * Built-in libraries: Standard (IEC 61131-3), Math, Communication
+  * 50+ standard functions (TON, TOF, R_TRIG, SIN, COS, PID, etc.)
+  * Library categories (Standard, Math, Comm, Drives, Building, etc.)
+  * Import/Export libraries
+  * Inspired by OSCAT (no code copied!)
+- Version Control (versioning.py):
+  * Git integration for projects
+  * Init, commit, push, pull
+  * Branch management
+  * History and diff viewing
+  * Tags for releases
+- Multiuser/Teamwork (multiuser.py):
+  * Central collaboration server (port 8091)
+  * User management (login, roles: viewer/editor/admin/owner)
+  * Project locking (who is editing what)
+  * Real-time chat and code comments
+  * Activity feed
+  * User presence (online/away/offline)
+- 13 new tests for v0.8.0 features (124 total)
+
 * Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 0.1.0-9
 - v0.7.0: FBD Editor, Simulator Pro, Trace/Record
 - FBD Editor (fbd_editor.py):

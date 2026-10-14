@@ -1124,6 +1124,24 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 from .trace_record import get_trace_html
                 self._send_html(get_trace_html())
                 return
+            
+            # Libraries (v0.8.0)
+            if path == "/libraries":
+                from .library import get_library_html
+                self._send_html(get_library_html())
+                return
+            
+            # Versioning (v0.8.0)
+            if path == "/versioning":
+                from .versioning import get_versioning_html
+                self._send_html(get_versioning_html())
+                return
+            
+            # Multiuser (v0.8.0)
+            if path == "/multiuser":
+                from .multiuser import get_multiuser_html
+                self._send_html(get_multiuser_html())
+                return
 
             # Modules page (same as dashboard for now)
             if path == "/modules":
@@ -1214,6 +1232,27 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 status, data = handle_trace_api(path, "GET", {})
                 self._send_json(data, status)
                 return
+            
+            # API: Libraries (v0.8.0)
+            if path.startswith("/api/libraries"):
+                from .library import handle_library_api
+                status, data = handle_library_api(path, "GET", {})
+                self._send_json(data, status)
+                return
+            
+            # API: Git/Versioning (v0.8.0)
+            if path.startswith("/api/git"):
+                from .versioning import handle_git_api
+                status, data = handle_git_api(path, "GET", {})
+                self._send_json(data, status)
+                return
+            
+            # API: Multiuser (v0.8.0)
+            if path.startswith("/api/multiuser"):
+                from .multiuser import handle_multiuser_api
+                status, data = handle_multiuser_api(path, "GET", {})
+                self._send_json(data, status)
+                return
 
             # API: Module info
             if path.startswith("/api/modules/"):
@@ -1296,6 +1335,30 @@ class WebUIHandler(BaseHTTPRequestHandler):
                 from .trace_record import handle_trace_api
                 body = self._read_body()
                 status, data = handle_trace_api(path, "POST", body)
+                self._send_json(data, status)
+                return
+            
+            # Library API (v0.8.0)
+            if path.startswith("/api/libraries"):
+                from .library import handle_library_api
+                body = self._read_body()
+                status, data = handle_library_api(path, "POST", body)
+                self._send_json(data, status)
+                return
+            
+            # Git/Versioning API (v0.8.0)
+            if path.startswith("/api/git"):
+                from .versioning import handle_git_api
+                body = self._read_body()
+                status, data = handle_git_api(path, "POST", body)
+                self._send_json(data, status)
+                return
+            
+            # Multiuser API (v0.8.0)
+            if path.startswith("/api/multiuser"):
+                from .multiuser import handle_multiuser_api
+                body = self._read_body()
+                status, data = handle_multiuser_api(path, "POST", body)
                 self._send_json(data, status)
                 return
 
