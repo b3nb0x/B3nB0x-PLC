@@ -25,8 +25,8 @@ def run_hmi(host: str = "0.0.0.0", port: int = 8088):
         # Import and run the HMI
         from plcbridge_hmi import main as hmi_main
         
-        # Override sys.argv for the HMI
-        sys.argv = ["plcbridge-hmi", "--host", host, "--port", str(port)]
+        # Override sys.argv for the HMI (only --port, no --host)
+        sys.argv = ["plcbridge-hmi", "--port", str(port)]
         hmi_main()
     except ImportError:
         # Fallback: Run a simple HTTP server with the HMI HTML
@@ -37,33 +37,49 @@ def run_hmi(host: str = "0.0.0.0", port: int = 8088):
         
         class HMIHandler(BaseHTTPRequestHandler):
             def do_GET(self):
-                # Serve a simple HMI page
-                html = """<!DOCTYPE html>
+                # Get the actual host from request (for dynamic links)
+                host_header = self.headers.get('Host', f'{host}:{port}')
+                
+                # Serve a simple HMI page with dynamic links
+                html = f"""<!DOCTYPE html>
 <html>
 <head>
     <title>PLC-Bridge HMI</title>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <style>
-        body { font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 2rem; }
-        h1 { color: #60a5fa; }
-        .card { background: #1e293b; border-radius: 1rem; padding: 1.5rem; margin: 1rem 0; }
-        .value { font-size: 2rem; font-weight: bold; color: #4ade80; }
-        a { color: #60a5fa; }
+        body {{ font-family: system-ui, sans-serif; background: #0f172a; color: #f8fafc; margin: 0; padding: 2rem; }}
+        h1 {{ color: #60a5fa; }}
+        .card {{ background: #1e293b; border-radius: 1rem; padding: 1.5rem; margin: 1rem 0; }}
+        .value {{ font-size: 2rem; font-weight: bold; color: #4ade80; }}
+        a {{ color: #60a5fa; text-decoration: none; }}
+        a:hover {{ text-decoration: underline; }}
+        .btn {{ display: inline-block; padding: 0.5rem 1rem; background: #3b82f6; color: white; border-radius: 0.5rem; margin: 0.25rem; }}
+        .btn:hover {{ background: #2563eb; }}
     </style>
 </head>
 <body>
     <h1>📊 PLC-Bridge HMI</h1>
     <div class="card">
-        <p>HMI Dashboard is running.</p>
-        <p>Full HMI available at: <a href="http://localhost:8088">http://localhost:8088</a></p>
-        <p><a href="/">← Back to Dashboard</a></p>
+        <p>HMI Dashboard is running on <strong>{host_header}</strong></p>
+        <p>
+            <a href="/" class="btn">🔄 Reload HMI</a>
+            <a href="#" id="dashboard-link" class="btn">🏠 Back to Dashboard</a>
+        </p>
+        <p style="font-size: 0.875rem; color: #94a3b8;">
+            Web Dashboard runs on port 8090
+        </p>
     </div>
+    <script>
+    // Dynamic link to Dashboard (port 8090, same host)
+    document.getElementById('dashboard-link').href = 
+        window.location.protocol + '//' + window.location.hostname + ':8090';
+    </script>
 </body>
 </html>"""
                 body = html.encode()
                 self.send_response(200)
-                self.send_header("Content-Type", "text/html")
+                self.send_header("Content-Type", "text/html; charset=utf-8")
                 self.send_header("Content-Length", str(len(body)))
                 self.end_headers()
                 self.wfile.write(body)
