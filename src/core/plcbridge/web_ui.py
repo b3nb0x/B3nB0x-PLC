@@ -843,6 +843,59 @@ function updateStats(data) {
 function toggleSidebar() {
     document.querySelector('.sidebar')?.classList.toggle('open');
 }
+
+// ============================================================================
+// Dynamic URL Rewriting for Network Access
+// Rewrites all links to use the current host (IP or hostname)
+// Works with data-port attributes for external services
+// ============================================================================
+function rewriteLinks() {
+    const hostname = window.location.hostname;
+    const protocol = window.location.protocol;
+    
+    // Rewrite navigation links with data-port attribute
+    document.querySelectorAll('a.link-external[data-port]').forEach(link => {
+        const port = link.getAttribute('data-port');
+        const path = link.getAttribute('data-path') || '/';
+        link.href = `${protocol}//${hostname}:${port}${path}`;
+    });
+    
+    // Rewrite module card "Open" buttons
+    // These have data-port and the href is a relative path like "/" or "/api"
+    document.querySelectorAll('.module-card a.link-external[data-port]').forEach(link => {
+        const port = link.getAttribute('data-port');
+        let path = link.getAttribute('href') || '/';
+        // If href is a full URL with localhost, extract path
+        if (path.includes('localhost') || path.includes('127.0.0.1')) {
+            try {
+                const url = new URL(path);
+                path = url.pathname;
+            } catch(e) {
+                path = '/';
+            }
+        }
+        link.href = `${protocol}//${hostname}:${port}${path}`;
+    });
+    
+    // Rewrite any remaining localhost links
+    document.querySelectorAll('a[href*="localhost"], a[href*="127.0.0.1"]').forEach(link => {
+        if (!link.hasAttribute('data-port') && !link.classList.contains('link-external')) {
+            try {
+                const url = new URL(link.href);
+                link.href = `${protocol}//${hostname}:${url.port}${url.pathname}`;
+            } catch(e) { /* ignore */ }
+        }
+    });
+    
+    console.log('Links rewritten for host:', hostname);
+}
+
+// Run on page load
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', rewriteLinks);
+} else {
+    rewriteLinks();
+}
 """
 
 
@@ -903,10 +956,12 @@ def get_dashboard_html(manager) -> str:
         enabled_class = "enabled" if m.enabled else ""
         error_class = "error" if m.state.value == "error" else ""
         
-        # Quick links
+        # Quick links (with data-port attribute for dynamic URL rewriting)
         links_html = ""
         if m.url and m.enabled:
-            links_html = f'<a href="{m.url}" target="_blank" class="btn btn-secondary btn-sm">Open ↗</a>'
+            # Extract port from URL for dynamic rewriting
+            port = m.port if m.port else ''
+            links_html = f'<a href="{m.url}" data-port="{port}" target="_blank" class="btn btn-secondary btn-sm link-external">Open ↗</a>'
         
         # Port info
         port_info = f'<span>🔌 Port {m.port}</span>' if m.port else ''
@@ -967,17 +1022,29 @@ def get_dashboard_html(manager) -> str:
                 </div>
                 <div class="nav-section">
                     <div class="nav-section-title">Interfaces</div>
-                    <a href="http://localhost:8088" target="_blank" class="nav-item">
+                    <a href="#" data-port="8088" target="_blank" class="nav-item link-external">
                         <span class="icon">📊</span>
                         <span>HMI</span>
                     </a>
-                    <a href="http://localhost:8080" target="_blank" class="nav-item">
+                    <a href="#" data-port="8080" target="_blank" class="nav-item link-external">
                         <span class="icon">💻</span>
                         <span>Engineering</span>
                     </a>
-                    <a href="http://localhost:8089/api" target="_blank" class="nav-item">
+                    <a href="#" data-port="8089" data-path="/api" target="_blank" class="nav-item link-external">
                         <span class="icon">🌐</span>
                         <span>REST API</span>
+                    </a>
+                    <a href="#" data-port="8090" data-path="/online" class="nav-item link-external">
+                        <span class="icon">🔍</span>
+                        <span>Online Diagnose</span>
+                    </a>
+                    <a href="#" data-port="8090" data-path="/simulator" class="nav-item link-external">
+                        <span class="icon">🎮</span>
+                        <span>Simulator</span>
+                    </a>
+                    <a href="#" data-port="8090" data-path="/trace" class="nav-item link-external">
+                        <span class="icon">📈</span>
+                        <span>Trace/Record</span>
                     </a>
                 </div>
                 <div class="nav-section">
