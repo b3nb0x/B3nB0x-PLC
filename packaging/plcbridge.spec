@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        0.1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -101,6 +101,10 @@ install -m 644 src/nodered/nodes/* %{buildroot}%{_datadir}/node-red/plcbridge/no
 mkdir -p %{buildroot}%{_datadir}/hass-custom-components/plcbridge
 install -m 644 src/hass/custom_components/plcbridge/* %{buildroot}%{_datadir}/hass-custom-components/plcbridge/
 
+# Documentation
+mkdir -p %{buildroot}%{_docdir}/plcbridge
+install -m 644 packaging/QUICKSTART.md %{buildroot}%{_docdir}/plcbridge/QUICKSTART.md
+
 %pre
 # Create user and group
 getent group plcbridge >/dev/null || groupadd -r plcbridge
@@ -119,6 +123,24 @@ chown -R plcbridge:plcbridge /var/lib/plcbridge 2>/dev/null || true
 # Reload systemd
 systemctl daemon-reload >/dev/null 2>&1 || true
 
+# Welcome message
+echo ""
+echo "╔══════════════════════════════════════════════════════════════╗"
+echo "║          PLC-Bridge v0.1.0 erfolgreich installiert!          ║"
+echo "╚══════════════════════════════════════════════════════════════╝"
+echo ""
+echo "📖 Nächste Schritte:"
+echo "   1. Konfiguration anpassen:  sudo nano /etc/plcbridge/plcbridge.yaml"
+echo "   2. Service starten:         sudo systemctl enable --now plcbridge"
+echo "   3. Einweisung anzeigen:     plcbridge quickstart"
+echo ""
+echo "🌐 Web-Interfaces:"
+echo "   Engineering Editor:  plcbridge-eng --port 8080"
+echo "   HMI Dashboard:       plcbridge-hmi"
+echo ""
+echo "📚 Dokumentation: /usr/share/doc/plcbridge/QUICKSTART.md"
+echo ""
+
 %preun
 if [ $1 -eq 0 ]; then
     systemctl stop plcbridge >/dev/null 2>&1 || true
@@ -131,6 +153,7 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %files
 %license LICENSE
 %doc README.md
+%doc %{_docdir}/plcbridge/QUICKSTART.md
 %{_bindir}/plcbridge
 %{_bindir}/plcbridge-sim
 %{_bindir}/plcbridge-eng
@@ -149,6 +172,12 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 0.1.0-3
+- Added quickstart/welcome commands to CLI
+- Added QUICKSTART.md documentation
+- Added welcome message on installation
+- Improved --help output with examples
+
 * Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 0.1.0-2
 - Fixed macros for Ubuntu/Debian compatibility
 - Fixed systemd unit directory
