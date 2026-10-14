@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        0.1.0
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -84,6 +84,14 @@ export PYTHONPATH="/usr/lib/plcbridge/python${PYTHONPATH:+:$PYTHONPATH}"
 exec /usr/bin/python3 -m plcbridge.rest_bridge "$@"
 EOF
 chmod 755 %{buildroot}%{_bindir}/plcbridge-rest-api
+
+# Web Dashboard wrapper (Modern UI)
+cat > %{buildroot}%{_bindir}/plcbridge-web << 'EOF'
+#!/bin/bash
+export PYTHONPATH="/usr/lib/plcbridge/python${PYTHONPATH:+:$PYTHONPATH}"
+exec /usr/bin/python3 -m plcbridge.web_ui "$@"
+EOF
+chmod 755 %{buildroot}%{_bindir}/plcbridge-web
 
 # Config
 mkdir -p %{buildroot}%{_sysconfdir}/plcbridge
@@ -167,6 +175,7 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_bindir}/plcbridge-eng
 %{_bindir}/plcbridge-hmi
 %{_bindir}/plcbridge-rest-api
+%{_bindir}/plcbridge-web
 /usr/lib/plcbridge/python/
 %dir %{_sysconfdir}/plcbridge
 %config(noreplace) %{_sysconfdir}/plcbridge/plcbridge.yaml.example
@@ -181,6 +190,22 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 0.1.0-6
+- Added modular plugin system (modules.py)
+- 15 modules: core, mqtt, opcua-server, opcua-client, rest-api,
+  web-ui, hmi, engineering, nodered, homeassistant, openhab,
+  simulator, sniffer, discovery, ha-import
+- Added modern Web Dashboard (web_ui.py)
+  - Dark/Light mode
+  - Responsive design
+  - Module management (enable/disable/restart)
+  - Live status monitoring
+  - Category filtering & search
+- New command: plcbridge web (Web Dashboard)
+- New command: plcbridge modules (Module management CLI)
+- New binary: plcbridge-web
+- 16 new tests for module system (55 total)
+
 * Wed Oct 14 2026 b3n-secu <secu@blitz-one.de> - 0.1.0-5
 - Added OPC-UA Client driver (opcua_client.py)
 - Added REST API Bridge (rest_bridge.py) - inspired by opc-blockly-Bridge
