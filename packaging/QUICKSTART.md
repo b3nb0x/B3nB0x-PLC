@@ -175,7 +175,114 @@ sudo systemctl restart plcbridge
 mosquitto_sub -h localhost -t 'plcbridge/#' -v
 ```
 
-## 8. Nützliche Befehle
+## 8. 🌐 REST API Bridge (NEU! v0.2.0)
+
+PLC-Bridge bietet eine **REST API** für OPC-UA und PLC-Werte -
+inspiriert von [opc-blockly-Bridge](https://github.com/oscarfonseca/opc-blockly-Bridge).
+
+### Starten
+
+```bash
+# REST API Bridge starten (Port 8089)
+plcbridge-rest-api
+
+# Oder mit Optionen
+plcbridge-rest-api --port 8089 --host 0.0.0.0
+
+# Mit OPC-UA Server verbinden
+plcbridge-rest-api --opcua opc.tcp://192.168.1.100:4840
+
+# Mehrere OPC-UA Server
+plcbridge-rest-api --opcua opc.tcp://192.168.1.100:4840 --opcua opc.tcp://192.168.1.101:4840
+
+# Alternativ über CLI
+plcbridge rest-api --port 8089
+```
+
+### API Endpoints
+
+| Methode | Endpoint | Beschreibung |
+|---------|----------|--------------|
+| GET | `/api/health` | Health Check |
+| GET | `/api/devices` | Alle Geräte auflisten |
+| GET | `/api/values` | Alle aktuellen Werte |
+| GET | `/api/value/{device}/{register}` | Einzelnen Wert lesen |
+| POST | `/api/value/{device}/{register}` | Einzelnen Wert schreiben |
+| GET | `/api/opc/read?nodeId={id}` | OPC-UA Node lesen (blockly-style) |
+| POST | `/api/opc/write` | OPC-UA Node schreiben (blockly-style) |
+| GET | `/api/blockly/blocks` | Blockly Block-Definitionen |
+| POST | `/api/blockly/execute` | Blockly Programm ausführen |
+
+### Beispiele
+
+```bash
+# Health Check
+curl http://localhost:8089/api/health
+
+# Alle Geräte
+curl http://localhost:8089/api/devices
+
+# Alle Werte
+curl http://localhost:8089/api/values
+
+# Einzelnen Wert lesen
+curl http://localhost:8089/api/value/logo_1/temperature
+
+# Einzelnen Wert schreiben
+curl -X POST http://localhost:8089/api/value/logo_1/relay \
+  -H "Content-Type: application/json" \
+  -d '{"value": true}'
+
+# OPC-UA Read (blockly-style)
+curl 'http://localhost:8089/api/opc/read?nodeId=ns=2;i=1001'
+
+# OPC-UA Write (blockly-style)
+curl -X POST http://localhost:8089/api/opc/write \
+  -H "Content-Type: application/json" \
+  -d '{"nodeId":"ns=2;i=1001","value":42}'
+```
+
+### OPC-UA Client (einzelner Node)
+
+```bash
+# OPC-UA Node lesen
+plcbridge opcua opc.tcp://192.168.1.100:4840 ns=2;i=1001
+
+# OPC-UA Node schreiben
+plcbridge opcua opc.tcp://192.168.1.100:4840 ns=2;i=1001 42
+```
+
+### Blockly Integration
+
+Die REST API ist **Blockly-kompatibel** für visuelle Programmierung:
+
+1. Blockly-Blöcke abrufen: `GET /api/blockly/blocks`
+2. Blöcke: `plcbridge_read`, `plcbridge_write`, `opcua_read`, `opcua_write`
+3. CORS aktiviert für Web-Apps
+
+### Systemd Service (optional)
+
+```ini
+# /etc/systemd/system/plcbridge-rest-api.service
+[Unit]
+Description=PLC-Bridge REST API Bridge
+After=network.target plcbridge.service
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/plcbridge-rest-api --port 8089
+Restart=on-failure
+User=plcbridge
+
+[Install]
+WantedBy=multi-user.target
+```
+
+```bash
+sudo systemctl enable --now plcbridge-rest-api
+```
+
+## 9. Nützliche Befehle
 
 ```bash
 # Hilfe anzeigen
