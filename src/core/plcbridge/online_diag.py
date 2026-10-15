@@ -770,9 +770,9 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
                 </div>
             </div>
             
-            <!-- Network Info -->
+            <!-- Network Info & Settings -->
             <div class="card" style="margin-bottom: 1.5rem; background: var(--bg-tertiary);">
-                <div style="display: flex; align-items: center; gap: 1rem;">
+                <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
                     <span style="font-size: 1.5rem;">🌐</span>
                     <div>
                         <strong>Netzwerk:</strong> {subnet}
@@ -781,6 +781,18 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
                         </span>
                     </div>
                     <span style="flex: 1;"></span>
+                    
+                    <!-- Scan Interval Setting -->
+                    <div style="display: flex; align-items: center; gap: 0.5rem;">
+                        <label style="font-size: 0.875rem; color: var(--text-secondary);">Scan-Intervall:</label>
+                        <input type="number" id="scan-interval" class="form-input" 
+                               value="90" min="90" max="3600" step="30"
+                               style="width: 80px; padding: 0.375rem 0.5rem;"
+                               onchange="updateScanInterval(this.value)">
+                        <span style="font-size: 0.875rem; color: var(--text-muted);">Sek.</span>
+                        <button class="btn btn-secondary btn-sm" onclick="saveScanInterval()">💾</button>
+                    </div>
+                    
                     <span class="badge-modified" id="scan-status">Bereit</span>
                 </div>
             </div>
@@ -1200,8 +1212,58 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
         }}
     }}
     
+    // Load scan config on page load
+    async function loadScanConfig() {{
+        try {{
+            const response = await fetch('/api/online/config');
+            const data = await response.json();
+            if (data.success && data.config) {{
+                document.getElementById('scan-interval').value = Math.round(data.config.scan_interval);
+            }}
+        }} catch (err) {{
+            console.error('Failed to load scan config:', err);
+        }}
+    }}
+    
+    // Update scan interval (live preview)
+    function updateScanInterval(value) {{
+        const interval = parseInt(value);
+        if (interval < 90) {{
+            showToast('Minimum ist 90 Sekunden!', 'error');
+            document.getElementById('scan-interval').value = 90;
+        }}
+    }}
+    
+    // Save scan interval
+    async function saveScanInterval() {{
+        const interval = parseInt(document.getElementById('scan-interval').value);
+        
+        if (interval < 90) {{
+            showToast('Minimum ist 90 Sekunden!', 'error');
+            return;
+        }}
+        
+        try {{
+            const response = await fetch('/api/online/config', {{
+                method: 'POST',
+                headers: {{ 'Content-Type': 'application/json' }},
+                body: JSON.stringify({{ scan_interval: interval }})
+            }});
+            const data = await response.json();
+            
+            if (data.success) {{
+                showToast(data.message || `Scan-Intervall auf ${{interval}}s gesetzt`, 'success');
+            }} else {{
+                showToast('Fehler beim Speichern', 'error');
+            }}
+        }} catch (err) {{
+            showToast('Fehler: ' + err, 'error');
+        }}
+    }}
+    
     // Auto-scan on load
     window.addEventListener('load', () => {{
+        loadScanConfig();
         // Check if we need to scan
         fetch('/api/online/devices')
             .then(r => r.json())
@@ -1219,7 +1281,61 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
 # Global diagnostics instance
 _diag: Optional[OnlineDiagnostics] = None
 _last_scan: float = 0
-_scan_interval: float = 30.0  # Rescan every 30 seconds
+_scan_interval: float = 90.0  # Default: 90 seconds (minimum)
+
+# Config file for scan settings
+SCAN_CONFIG_FILE = "/etc/plcbridge/online_scan.json"
+
+
+def load_scan_config() -> dict:
+    """Load scan configuration from file."""
+    global _scan_interval
+    import os
+    if os.path.exists(SCAN_CONFIG_FILE):
+        try:
+            with open(SCAN_CONFIG_FILE, "r") as fh:
+                config = json.load(fh)
+                _scan_interval = max(90.0, float(config.get("scan_interval", 90.0)))  # Minimum 90s
+                return config
+        except Exception as e:
+            log.error(f"Failed to load scan config: {e}")
+    return {"scan_interval": _scan_interval}
+
+
+def save_scan_config(scan_interval: float) -> bool:
+    """Save scan configuration to file."""
+    global _scan_interval
+    import os
+    try:
+        # Enforce minimum 90 seconds
+        scan_interval = max(90.0, float(scan_interval))
+        _scan_interval = scan_interval
+        
+        os.makedirs(os.path.dirname(SCAN_CONFIG_FILE), exist_ok=True)
+        config = {
+            "scan_interval": scan_interval,
+            "min_interval": 90,
+            "max_interval": 3600,
+        }
+        with open(SCAN_CONFIG_FILE, "w") as fh:
+            json.dump(config, fh, indent=2)
+        
+        log.info(f"Scan interval set to {scan_interval}s")
+        return True
+    except Exception as e:
+        log.error(f"Failed to save scan config: {e}")
+        return False
+
+
+def get_scan_config() -> dict:
+    """Get current scan configuration."""
+    return {
+        "scan_interval": _scan_interval,
+        "min_interval": 90,
+        "max_interval": 3600,
+        "last_scan": _last_scan,
+        "next_scan_in": max(0, _scan_interval - (time.time() - _last_scan)) if _last_scan > 0 else 0,
+    }
 
 
 def get_local_network() -> str:
@@ -1793,9 +1909,13 @@ def get_diagnostics() -> OnlineDiagnostics:
     
     Only scans for supported PLC types: LOGO!, S7, Modbus, OPC-UA.
     Devices remain in list even when offline.
+    Scan interval is configurable (minimum 90 seconds).
     """
     global _diag
     if _diag is None:
+        # Load scan configuration
+        load_scan_config()
+        
         _diag = OnlineDiagnostics()
         
         # Initial network scan (only PLCs)
@@ -1804,7 +1924,7 @@ def get_diagnostics() -> OnlineDiagnostics:
         # Start background monitoring and periodic rescans
         _diag.start_monitoring(1.0)
         
-        # Start periodic network rescan thread (every 30 seconds)
+        # Start periodic network rescan thread (configurable interval)
         def rescan_loop():
             while True:
                 time.sleep(_scan_interval)
@@ -1928,6 +2048,23 @@ def handle_online_api(path: str, method: str, body: dict, diag: OnlineDiagnostic
             "devices": devices,
             "subnet": get_local_network(),
             "last_scan": _last_scan,
+        }
+    
+    # GET /api/online/config - Get scan configuration
+    if path == "/api/online/config" and method == "GET":
+        return 200, {
+            "success": True,
+            "config": get_scan_config(),
+        }
+    
+    # POST /api/online/config - Set scan configuration
+    if path == "/api/online/config" and method == "POST":
+        scan_interval = body.get("scan_interval", 90) if body else 90
+        success = save_scan_config(scan_interval)
+        return 200 if success else 500, {
+            "success": success,
+            "config": get_scan_config(),
+            "message": f"Scan-Intervall auf {max(90, int(scan_interval))} Sekunden gesetzt" if success else "Fehler beim Speichern",
         }
     
     return 404, {"success": False, "error": "Not found"}

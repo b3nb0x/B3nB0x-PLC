@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        14%{?dist}
+Release:        15%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -233,6 +233,19 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Thu Oct 15 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-15
+- Online Diagnose: Configurable scan interval via GUI
+- Default scan interval: 90 seconds (was 30)
+- Minimum scan interval: 90 seconds (enforced)
+- Maximum scan interval: 3600 seconds (1 hour)
+- Settings saved to /etc/plcbridge/online_scan.json
+- New API: GET /api/online/config - read scan config
+- New API: POST /api/online/config - set scan interval
+- Web UI: Scan interval input field with save button
+- Web UI: Live validation (min 90s)
+- Web UI: Toast notification on save
+- Settings persist across restarts
+
 * Thu Oct 15 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-14
 - Online Diagnose: Only shows supported PLC types
 - Supported: LOGO! (🟡), S7 Siemens (🔷), Modbus (🔌), OPC-UA (🔗)
