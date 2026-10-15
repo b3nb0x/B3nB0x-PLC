@@ -593,14 +593,21 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
     """Generate the online diagnostics page."""
     from .web_ui import MODERN_CSS, MODERN_JS
     
-    # Device cards - ONLY supported PLC types
+    # Device cards - PLC types + Siemens devices (even without open ports)
     devices_html = ""
-    plc_devices = [d for d in diag.get_all_devices() if d.get("protocol") in SUPPORTED_PLC_TYPES]
+    all_devices = diag.get_all_devices()
+    
+    # Filter: supported PLC protocols OR siemens devices (by MAC)
+    plc_devices = [
+        d for d in all_devices 
+        if d.get("protocol") in SUPPORTED_PLC_TYPES or d.get("protocol") == "s7?"
+    ]
     
     # Icon mapping for PLC types
     plc_icons = {
         "logo": "🟡",
         "s7": "🔷",
+        "s7?": "🟡",  # Siemens detected but not configured
         "modbus": "🔌",
         "opcua": "🔗",
     }
@@ -609,19 +616,39 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
         state_class = dev["state"]
         protocol = dev.get("protocol", "unknown")
         icon = plc_icons.get(protocol, "📦")
+        needs_config = dev.get("needs_config", False) or protocol == "s7?"
         
         # State badge
-        if state_class == "online":
+        if state_class == "online" and not needs_config:
             state_badge = '<span class="badge-modified" style="background: var(--success);">🟢 ONLINE</span>'
+            border_color = "var(--success)"
+        elif needs_config:
+            state_badge = '<span class="badge-modified" style="background: var(--warning);">⚠️ KONFIGURATION ERFORDERLICH</span>'
+            border_color = "var(--warning)"
         elif state_class == "offline":
             state_badge = '<span class="badge-modified" style="background: var(--text-muted);">⚪ OFFLINE</span>'
+            border_color = "var(--text-muted)"
         else:
             state_badge = f'<span class="badge-modified">{state_class.upper()}</span>'
+            border_color = "var(--text-muted)"
+        
+        # Config hint
+        config_hint_html = ""
+        if needs_config:
+            config_hint_html = f"""
+            <div style="margin-top: 0.75rem; padding: 0.75rem; background: var(--bg-tertiary); border-radius: var(--radius-md); font-size: 0.875rem;">
+                <strong>⚠️ Konfiguration erforderlich:</strong><br>
+                <span style="color: var(--text-muted);">
+                    In LOGO! Soft Comfort: <code>Extras → Ethernet-Verbindungen → S7-Verbindung hinzufügen</code><br>
+                    Dann im Programm: Netzwerkeingang/-ausgang (NI/NQ) einfügen und auf LOGO! laden.
+                </span>
+            </div>
+            """
         
         devices_html += f"""
-        <div class="device-card" style="border-left: 4px solid {'var(--success)' if state_class == 'online' else 'var(--text-muted)'};">
+        <div class="device-card" style="border-left: 4px solid {border_color};">
             <div class="device-card-header">
-                <div class="device-status-led {state_class}"></div>
+                <div class="device-status-led {state_class if not needs_config else 'error'}"></div>
                 <div style="font-size: 1.5rem;">{icon}</div>
                 <div class="device-name">{dev['device_name']}</div>
                 {state_badge}
@@ -637,17 +664,18 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
                 </div>
                 <div class="device-info-item">
                     <span class="device-info-label">Protokoll</span>
-                    <span class="device-info-value">{protocol.upper()}</span>
+                    <span class="device-info-value">{'S7 (nicht konfiguriert)' if needs_config else protocol.upper()}</span>
                 </div>
                 <div class="device-info-item">
                     <span class="device-info-label">Letzter Scan</span>
                     <span class="device-info-value">{time.strftime('%H:%M:%S', time.localtime(dev.get('last_seen', 0)))}</span>
                 </div>
             </div>
+            {config_hint_html}
             <div style="margin-top: 0.75rem; display: flex; gap: 0.5rem;">
-                <button class="btn btn-primary btn-sm" onclick="connectDevice('{dev['device_id']}')">▶️ Verbinden</button>
+                <button class="btn btn-primary btn-sm" onclick="connectDevice('{dev['device_id']}')" {'disabled' if needs_config else ''}>▶️ Verbinden</button>
                 <button class="btn btn-secondary btn-sm" onclick="testDevice('{dev['device_id']}')">🔍 Testen</button>
-                <button class="btn btn-secondary btn-sm" onclick="readVariables('{dev['device_id']}')">📖 Variablen</button>
+                <button class="btn btn-secondary btn-sm" onclick="readVariables('{dev['device_id']}')" {'disabled' if needs_config else ''}>📖 Variablen</button>
             </div>
         </div>
         """
@@ -1416,19 +1444,20 @@ def get_arp_table() -> dict:
     return arp_entries
 
 
-def scan_network_arp(subnet: str = None, only_plc: bool = True) -> list[dict]:
-    """Scan network using ARP table - only supported PLC types by default.
+def scan_network_arp(subnet: str = None, only_plc: bool = True, detect_by_mac: bool = True) -> list[dict]:
+    """Scan network using ARP table - detects Siemens devices by MAC even without open ports.
     
     Args:
         subnet: Subnet to scan
         only_plc: If True, only return LOGO!, S7, Modbus, OPC-UA devices.
+        detect_by_mac: If True, also detect Siemens devices by MAC address (even without open ports).
     """
     import ipaddress
     
     if subnet is None:
         subnet = get_local_network()
     
-    log.info(f"Scanning network via ARP: {subnet} (only_plc={only_plc})")
+    log.info(f"Scanning network via ARP: {subnet} (only_plc={only_plc}, detect_by_mac={detect_by_mac})")
     
     # Get ARP table
     arp_table = get_arp_table()
@@ -1446,20 +1475,29 @@ def scan_network_arp(subnet: str = None, only_plc: bool = True) -> list[dict]:
     # Add devices from ARP table that are in our subnet
     for ip, info in arp_table.items():
         if ip in subnet_ips or subnet is None:
-            # Check for PLC protocols (only supported types)
+            mac = info.get("mac")
+            
+            # Check for PLC protocols (open ports)
             plc_info = identify_device(ip, only_supported=only_plc)
             
-            # Skip if only_plc and not a supported PLC
-            if only_plc and not plc_info:
+            # Check MAC for Siemens devices (even without open ports)
+            siemens_info = None
+            if detect_by_mac and mac:
+                siemens_info = identify_by_mac(mac)
+            
+            # Skip if only_plc and not a PLC (by port or MAC)
+            if only_plc and not plc_info and not siemens_info:
                 continue
             
             device_info = {
                 "ip": ip,
                 "online": True,
                 "hostname": None,
-                "mac": info.get("mac"),
+                "mac": mac,
                 "plc": plc_info,
+                "siemens": siemens_info,
                 "from_arp": True,
+                "needs_config": False,
             }
             
             # Try to get hostname
@@ -1470,31 +1508,44 @@ def scan_network_arp(subnet: str = None, only_plc: bool = True) -> list[dict]:
                 pass
             
             if plc_info:
+                # Full PLC detected (open ports)
                 device_info["device_type"] = plc_info["name"]
                 device_info["protocol"] = plc_info["protocol"]
                 device_info["port"] = plc_info["port"]
                 device_info["icon"] = plc_info.get("icon", "📦")
+                device_info["status"] = "online"
+                device_info["config_hint"] = None
+            elif siemens_info:
+                # Siemens device detected by MAC but no open ports
+                device_info["device_type"] = siemens_info["device_hint"]
+                device_info["protocol"] = "s7?"  # Likely S7 but not configured
+                device_info["port"] = 102  # Expected port
+                device_info["icon"] = siemens_info["icon"]
+                device_info["status"] = "needs_config"
+                device_info["needs_config"] = True
+                device_info["config_hint"] = "S7-Kommunikation aktivieren: Extras → Ethernet-Verbindungen → S7-Verbindung hinzufügen"
             else:
                 device_info["device_type"] = "Host (ARP)"
                 device_info["protocol"] = "unknown"
                 device_info["port"] = None
                 device_info["icon"] = "💻"
+                device_info["status"] = "unknown"
+                device_info["config_hint"] = None
             
             devices.append(device_info)
     
-    # If ARP table is empty or no PLCs found, do TCP scan for PLC ports
-    plc_devices = [d for d in devices if d.get("plc")]
+    # If no PLCs found, do TCP scan for PLC ports
+    plc_devices = [d for d in devices if d.get("plc") or d.get("siemens")]
     if len(plc_devices) == 0 or len(devices) < 5:
-        log.info("No PLCs in ARP or small table, doing TCP port scan for PLCs...")
+        log.info("No PLCs in ARP, doing TCP port scan...")
         tcp_devices = scan_network_tcp(subnet, only_plc=only_plc)
-        # Merge results
         existing_ips = {d["ip"] for d in devices}
         for d in tcp_devices:
             if d["ip"] not in existing_ips:
                 devices.append(d)
     
-    plc_count = sum(1 for d in devices if d.get("plc"))
-    log.info(f"Found {len(devices)} devices ({plc_count} PLCs) via ARP/TCP scan")
+    plc_count = sum(1 for d in devices if d.get("plc") or d.get("siemens"))
+    log.info(f"Found {len(devices)} devices ({plc_count} PLCs/Siemens) via ARP scan")
     return devices
 
 
@@ -1616,6 +1667,79 @@ SUPPORTED_PLC_TYPES = {
     "modbus": {"name": "Modbus TCP", "icon": "🔌", "ports": [502], "priority": 3},
     "opcua": {"name": "OPC-UA", "icon": "🔗", "ports": [4840], "priority": 4},
 }
+
+# Siemens MAC OUI (Organizationally Unique Identifier) prefixes
+SIEMENS_MAC_PREFIXES = {
+    "00:1c:06": ("LOGO! / Siemens", "🟡"),
+    "00:0e:c6": ("Siemens", "🔷"),
+    "00:50:c2": ("Siemens", "🔷"),
+    "00:80:e1": ("Siemens", "🔷"),
+    "00:1b:1b": ("Siemens", "🔷"),
+    "08:00:06": ("Siemens", "🔷"),
+    "00:1c:06:10": ("LOGO! 7/8", "🟡"),  # More specific
+}
+
+
+def identify_by_mac(mac: str) -> Optional[dict]:
+    """Identify device manufacturer by MAC address OUI."""
+    if not mac:
+        return None
+    
+    mac = mac.lower().strip()
+    
+    # Check 3-byte prefix first (most common)
+    prefix3 = ":".join(mac.split(":")[:3])
+    
+    # Check 4-byte prefix for more specific (e.g., LOGO!)
+    prefix4 = ":".join(mac.split(":")[:4])
+    
+    if prefix4 in SIEMENS_MAC_PREFIXES:
+        name, icon = SIEMENS_MAC_PREFIXES[prefix4]
+        return {"manufacturer": "Siemens", "device_hint": name, "icon": icon, "match": "specific"}
+    
+    if prefix3 in SIEMENS_MAC_PREFIXES:
+        name, icon = SIEMENS_MAC_PREFIXES[prefix3]
+        return {"manufacturer": "Siemens", "device_hint": name, "icon": icon, "match": "oui"}
+    
+    return None
+
+
+def get_mac_from_arp(ip: str) -> Optional[str]:
+    """Get MAC address for an IP from ARP table."""
+    import subprocess
+    
+    try:
+        # Try 'ip neigh' first
+        result = subprocess.run(
+            ["ip", "neigh", "show", ip],
+            capture_output=True, text=True, timeout=2
+        )
+        if result.returncode == 0 and "lladdr" in result.stdout:
+            parts = result.stdout.split()
+            for i, part in enumerate(parts):
+                if part == "lladdr" and i + 1 < len(parts):
+                    return parts[i + 1].lower()
+    except Exception:
+        pass
+    
+    try:
+        # Fallback: 'arp'
+        result = subprocess.run(
+            ["arp", "-n", ip],
+            capture_output=True, text=True, timeout=2
+        )
+        if result.returncode == 0:
+            for line in result.stdout.split("\n"):
+                if ip in line:
+                    # Parse MAC from line
+                    import re
+                    mac_match = re.search(r'([0-9a-fA-F]{2}[:-]){5}[0-9a-fA-F]{2}', line)
+                    if mac_match:
+                        return mac_match.group().lower().replace("-", ":")
+    except Exception:
+        pass
+    
+    return None
 
 
 def identify_device(ip: str, only_supported: bool = True) -> Optional[dict]:

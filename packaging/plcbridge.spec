@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        15%{?dist}
+Release:        16%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -233,6 +233,19 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Thu Oct 15 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-16
+- Online Diagnose: Siemens MAC address detection
+- Detects LOGO! and S7 devices by MAC OUI (even without open ports)
+- SIEMENS_MAC_PREFIXES: 00:1c:06 (LOGO!), 00:0e:c6, 00:50:c2, etc.
+- New: identify_by_mac() - identify Siemens by MAC prefix
+- New: get_mac_from_arp() - get MAC from ARP table
+- Devices without open ports shown as "Konfiguration erforderlich"
+- Yellow warning badge for devices needing configuration
+- Config hint shown in device card (how to enable S7)
+- Buttons disabled for unconfigured devices
+- Status: online / needs_config / offline
+- Tested with LOGO! 7 on 10.0.0.45 (MAC 00:1c:06:10:bf:6f)
+
 * Thu Oct 15 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-15
 - Online Diagnose: Configurable scan interval via GUI
 - Default scan interval: 90 seconds (was 30)
