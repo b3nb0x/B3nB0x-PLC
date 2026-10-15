@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        10%{?dist}
+Release:        11%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -102,6 +102,8 @@ mkdir -p %{buildroot}/usr/lib/systemd/system
 install -m 644 packaging/plcbridge.service %{buildroot}/usr/lib/systemd/system/plcbridge.service
 install -m 644 packaging/plcbridge-web.service %{buildroot}/usr/lib/systemd/system/plcbridge-web.service
 install -m 644 packaging/plcbridge-rest-api.service %{buildroot}/usr/lib/systemd/system/plcbridge-rest-api.service
+install -m 644 packaging/plcbridge-hmi.service %{buildroot}/usr/lib/systemd/system/plcbridge-hmi.service
+install -m 644 packaging/plcbridge-engineering.service %{buildroot}/usr/lib/systemd/system/plcbridge-engineering.service
 
 # State directory
 mkdir -p %{buildroot}/var/lib/plcbridge
@@ -151,6 +153,14 @@ systemctl start plcbridge-web >/dev/null 2>&1 || true
 # Enable and start REST API
 systemctl enable plcbridge-rest-api >/dev/null 2>&1 || true
 systemctl start plcbridge-rest-api >/dev/null 2>&1 || true
+
+# Enable and start HMI (backend for proxy)
+systemctl enable plcbridge-hmi >/dev/null 2>&1 || true
+systemctl start plcbridge-hmi >/dev/null 2>&1 || true
+
+# Enable and start Engineering Editor (backend for proxy)
+systemctl enable plcbridge-engineering >/dev/null 2>&1 || true
+systemctl start plcbridge-engineering >/dev/null 2>&1 || true
 
 # Get server IP for display
 SERVER_IP=$(hostname -I 2>/dev/null | awk '{print $1}')
@@ -211,6 +221,8 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 /usr/lib/systemd/system/plcbridge.service
 /usr/lib/systemd/system/plcbridge-web.service
 /usr/lib/systemd/system/plcbridge-rest-api.service
+/usr/lib/systemd/system/plcbridge-hmi.service
+/usr/lib/systemd/system/plcbridge-engineering.service
 %dir /var/lib/plcbridge
 %{_datadir}/plcbridge/hmi.py
 %dir %{_datadir}/node-red/plcbridge
@@ -221,6 +233,15 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Thu Oct 15 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-11
+- Added systemd services for HMI and Engineering backends:
+  * plcbridge-hmi.service (port 8088, backend for /hmi proxy)
+  * plcbridge-engineering.service (port 8080, backend for /engineering proxy)
+- All backend services auto-start on installation
+- Reverse proxy now works out-of-the-box
+- Complete architecture: Web Dashboard (8090) + backends via proxy
+- Services: web (8090), rest-api (8089), hmi (8088), engineering (8080)
+
 * Thu Oct 15 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-10
 - MAJOR: Standalone Web Dashboard mode
 - Web Dashboard now runs standalone (no module conflicts)

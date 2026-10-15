@@ -1,0 +1,26 @@
+[Unit]
+Description=PLC-Bridge HMI Dashboard (Backend for Web Dashboard Proxy)
+Documentation=https://github.com/b3n-secu/plcbridge
+After=network.target plcbridge-web.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=plcbridge
+Group=plcbridge
+ExecStart=/usr/bin/plcbridge-hmi --port 8088
+Restart=always
+RestartSec=5
+
+# Security
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+# Environment
+Environment=PYTHONPATH=/usr/lib/plcbridge/python
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
