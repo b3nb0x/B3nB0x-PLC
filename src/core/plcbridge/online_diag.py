@@ -678,6 +678,9 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
     
     summary = diag.get_summary()
     
+    # Get network info
+    subnet = get_local_network()
+    
     return f"""<!DOCTYPE html>
 <html lang="de">
 <head>
@@ -710,11 +713,27 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
         
         <main class="main-content">
             <div class="header">
-                <h1>🔍 Online Diagnose</h1>
+                <h1>🔍 Online Diagnose - Netzwerk Scan</h1>
                 <div class="header-actions">
                     <button class="theme-toggle" id="theme-toggle">🌙</button>
+                    <button class="btn btn-success" onclick="scanNetwork()">🔍 Netzwerk scannen</button>
                     <button class="btn btn-secondary" onclick="refreshAll()">🔄 Aktualisieren</button>
                     <button class="btn btn-primary" onclick="showAddVarModal()">➕ Variable hinzufügen</button>
+                </div>
+            </div>
+            
+            <!-- Network Info -->
+            <div class="card" style="margin-bottom: 1.5rem; background: var(--bg-tertiary);">
+                <div style="display: flex; align-items: center; gap: 1rem;">
+                    <span style="font-size: 1.5rem;">🌐</span>
+                    <div>
+                        <strong>Netzwerk:</strong> {subnet}
+                        <span style="color: var(--text-muted); margin-left: 1rem;">
+                            Letzter Scan: <span id="last-scan">nie</span>
+                        </span>
+                    </div>
+                    <span style="flex: 1;"></span>
+                    <span class="badge-modified" id="scan-status">Bereit</span>
                 </div>
             </div>
             
@@ -1078,6 +1097,51 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
         showToast('Trenne...', 'success');
         setTimeout(() => location.reload(), 1000);
     }}
+    
+    // Network Scan
+    async function scanNetwork() {{
+        const status = document.getElementById('scan-status');
+        status.textContent = 'Scanne...';
+        status.className = 'badge-modified';
+        
+        showToast('Netzwerk-Scan gestartet...', 'success');
+        
+        try {{
+            const response = await fetch('/api/online/scan', {{
+                method: 'POST',
+                headers: {{ 'Content-Type': 'application/json' }},
+                body: JSON.stringify({{}})
+            }});
+            const data = await response.json();
+            
+            if (data.success) {{
+                showToast(`Scan abgeschlossen: ${{data.devices_found}} Geräte, ${{data.plcs_found}} PLCs gefunden`, 'success');
+                status.textContent = `${{data.devices_found}} Geräte gefunden`;
+                document.getElementById('last-scan').textContent = new Date().toLocaleTimeString();
+                
+                // Reload to show new devices
+                setTimeout(() => location.reload(), 1000);
+            }} else {{
+                showToast('Scan fehlgeschlagen', 'error');
+                status.textContent = 'Fehler';
+            }}
+        }} catch (err) {{
+            showToast('Scan-Fehler: ' + err, 'error');
+            status.textContent = 'Fehler';
+        }}
+    }}
+    
+    // Auto-scan on load
+    window.addEventListener('load', () => {{
+        // Check if we need to scan
+        fetch('/api/online/devices')
+            .then(r => r.json())
+            .then(data => {{
+                if (data.devices.length === 0) {{
+                    scanNetwork();
+                }}
+            }});
+    }});
     </script>
 </body>
 </html>"""
@@ -1085,6 +1149,465 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
 
 # Global diagnostics instance
 _diag: Optional[OnlineDiagnostics] = None
+_last_scan: float = 0
+_scan_interval: float = 30.0  # Rescan every 30 seconds
+
+
+def get_local_network() -> str:
+    """Get the local network subnet (e.g., '192.168.1.0/24')."""
+    import socket
+    import struct
+    
+    try:
+        # Get local IP
+        s = socket.socket(socket.AF_INET, socket.SOCK_DGRAM)
+        s.connect(("8.8.8.8", 80))
+        local_ip = s.getsockname()[0]
+        s.close()
+        
+        # Assume /24 subnet (most common)
+        parts = local_ip.split(".")
+        subnet = f"{parts[0]}.{parts[1]}.{parts[2]}.0/24"
+        return subnet
+    except Exception:
+        return "127.0.0.0/8"  # Fallback to localhost
+
+
+def ping_host(ip: str, timeout: float = 1.0) -> bool:
+    """Ping a host to check if it's online."""
+    import subprocess
+    import platform
+    
+    param = "-n" if platform.system().lower() == "windows" else "-c"
+    timeout_param = "-w" if platform.system().lower() == "windows" else "-W"
+    
+    try:
+        result = subprocess.run(
+            ["ping", param, "1", timeout_param, str(int(timeout * 1000)), ip],
+            capture_output=True,
+            timeout=timeout + 1
+        )
+        return result.returncode == 0
+    except Exception:
+        # Fallback: try TCP connect to common ports
+        return check_port(ip, 80, timeout=0.3) or check_port(ip, 443, timeout=0.3) or check_port(ip, 22, timeout=0.3)
+
+
+def get_arp_table() -> dict:
+    """Get ARP table (IP -> MAC mapping)."""
+    import subprocess
+    arp_entries = {}
+    try:
+        # Try 'ip neigh' first (Linux)
+        result = subprocess.run(["ip", "neigh", "show"], capture_output=True, text=True, timeout=5)
+        if result.returncode == 0:
+            for line in result.stdout.strip().split("\n"):
+                parts = line.split()
+                if len(parts) >= 5:
+                    ip = parts[0]
+                    mac = parts[4] if len(parts) > 4 else None
+                    state = parts[-1] if parts else "UNKNOWN"
+                    if state in ("REACHABLE", "STALE", "DELAY"):
+                        arp_entries[ip] = {"mac": mac, "state": state}
+            return arp_entries
+    except Exception:
+        pass
+    
+    try:
+        # Fallback: 'arp -a' (Linux/Mac)
+        result = subprocess.run(["arp", "-a"], capture_output=True, text=True, timeout=5)
+        if result.returncode == 0:
+            for line in result.stdout.strip().split("\n"):
+                # Parse: ? (192.168.1.1) at 00:11:22:33:44:55 [ether] on eth0
+                if "(" in line and ")" in line:
+                    ip = line.split("(")[1].split(")")[0]
+                    mac = None
+                    if " at " in line:
+                        mac = line.split(" at ")[1].split(" ")[0]
+                    arp_entries[ip] = {"mac": mac, "state": "REACHABLE"}
+    except Exception:
+        pass
+    
+    return arp_entries
+
+
+def scan_network_arp(subnet: str = None) -> list[dict]:
+    """Scan network using ARP table (faster, no ping needed)."""
+    import ipaddress
+    
+    if subnet is None:
+        subnet = get_local_network()
+    
+    log.info(f"Scanning network via ARP: {subnet}")
+    
+    # Get ARP table
+    arp_table = get_arp_table()
+    log.info(f"ARP table has {len(arp_table)} entries")
+    
+    devices = []
+    
+    # Parse subnet to get IP range
+    try:
+        network = ipaddress.ip_network(subnet, strict=False)
+        subnet_ips = set(str(ip) for ip in network.hosts())
+    except Exception:
+        subnet_ips = set()
+    
+    # Add devices from ARP table that are in our subnet
+    for ip, info in arp_table.items():
+        if ip in subnet_ips or subnet is None:
+            device_info = {
+                "ip": ip,
+                "online": True,
+                "hostname": None,
+                "mac": info.get("mac"),
+                "plc": None,
+                "from_arp": True,
+            }
+            
+            # Try to get hostname
+            try:
+                import socket
+                device_info["hostname"] = socket.gethostbyaddr(ip)[0]
+            except Exception:
+                pass
+            
+            # Check for PLC protocols
+            plc_info = identify_device(ip)
+            if plc_info:
+                device_info["plc"] = plc_info
+                device_info["device_type"] = plc_info["name"]
+                device_info["protocol"] = plc_info["protocol"]
+                device_info["port"] = plc_info["port"]
+            else:
+                device_info["device_type"] = "Host (ARP)"
+                device_info["protocol"] = "unknown"
+                device_info["port"] = None
+            
+            devices.append(device_info)
+    
+    # If ARP table is empty or small, also do a quick TCP scan of common ports
+    if len(devices) < 5:
+        log.info("ARP table small, doing TCP port scan...")
+        tcp_devices = scan_network_tcp(subnet)
+        # Merge results
+        existing_ips = {d["ip"] for d in devices}
+        for d in tcp_devices:
+            if d["ip"] not in existing_ips:
+                devices.append(d)
+    
+    log.info(f"Found {len(devices)} devices via ARP/TCP scan")
+    return devices
+
+
+def scan_network_tcp(subnet: str = None) -> list[dict]:
+    """Scan network using TCP port scan (no ping needed)."""
+    import ipaddress
+    import concurrent.futures
+    
+    if subnet is None:
+        subnet = get_local_network()
+    
+    log.info(f"TCP scanning network: {subnet}")
+    
+    # Common ports to check
+    common_ports = [22, 80, 443, 102, 502, 4840, 510, 5020, 8080, 8088, 8089, 8090]
+    
+    try:
+        network = ipaddress.ip_network(subnet, strict=False)
+        ips = [str(ip) for ip in network.hosts()]
+    except Exception:
+        return []
+    
+    if len(ips) > 254:
+        ips = ips[:254]
+    
+    def scan_ip_tcp(ip: str) -> Optional[dict]:
+        open_ports = []
+        for port in common_ports:
+            if check_port(ip, port, timeout=0.2):
+                open_ports.append(port)
+        
+        if open_ports:
+            device_info = {
+                "ip": ip,
+                "online": True,
+                "hostname": None,
+                "mac": None,
+                "open_ports": open_ports,
+                "plc": None,
+                "from_tcp": True,
+            }
+            
+            # Try hostname
+            try:
+                import socket
+                device_info["hostname"] = socket.gethostbyaddr(ip)[0]
+            except Exception:
+                pass
+            
+            # Check for PLC
+            plc_info = identify_device(ip)
+            if plc_info:
+                device_info["plc"] = plc_info
+                device_info["device_type"] = plc_info["name"]
+                device_info["protocol"] = plc_info["protocol"]
+                device_info["port"] = plc_info["port"]
+            else:
+                device_info["device_type"] = f"Host (Ports: {', '.join(map(str, open_ports[:3]))})"
+                device_info["protocol"] = "tcp"
+                device_info["port"] = open_ports[0] if open_ports else None
+            
+            return device_info
+        return None
+    
+    devices = []
+    with concurrent.futures.ThreadPoolExecutor(max_workers=100) as executor:
+        results = list(executor.map(scan_ip_tcp, ips))
+    
+    devices = [d for d in results if d is not None]
+    log.info(f"TCP scan found {len(devices)} devices")
+    return devices
+
+
+def check_port(ip: str, port: int, timeout: float = 0.5) -> bool:
+    """Check if a TCP port is open."""
+    import socket
+    try:
+        sock = socket.socket(socket.AF_INET, socket.SOCK_STREAM)
+        sock.settimeout(timeout)
+        result = sock.connect_ex((ip, port))
+        sock.close()
+        return result == 0
+    except Exception:
+        return False
+
+
+def identify_device(ip: str) -> Optional[dict]:
+    """Identify what kind of device is at this IP by checking common PLC ports."""
+    # Common PLC ports
+    plc_ports = {
+        102: ("s7", "S7 (Siemens)"),
+        510: ("logo", "LOGO! (Modbus)"),
+        502: ("modbus", "Modbus TCP"),
+        4840: ("opcua", "OPC-UA"),
+        44818: ("ethernetip", "EtherNet/IP"),
+        5020: ("sim", "PLC Simulator"),
+    }
+    
+    found = []
+    for port, (protocol, name) in plc_ports.items():
+        if check_port(ip, port, timeout=0.3):
+            found.append({"port": port, "protocol": protocol, "name": name})
+    
+    if found:
+        # Return the first found (or most likely PLC port)
+        priority = ["s7", "logo", "modbus", "opcua", "ethernetip", "sim"]
+        for proto in priority:
+            for f in found:
+                if f["protocol"] == proto:
+                    return f
+        return found[0]
+    
+    return None
+
+
+def scan_network_for_devices(subnet: str = None, use_nmap: bool = False, method: str = "auto") -> list[dict]:
+    """Scan network for active devices and PLCs.
+    
+    Args:
+        subnet: Subnet to scan (e.g., '192.168.1.0/24'). If None, auto-detect.
+        use_nmap: Use nmap for more detailed scanning (if installed).
+        method: Scan method - 'auto', 'arp', 'tcp', 'ping', or 'nmap'.
+                'auto' tries ARP first, then TCP scan.
+    """
+    import ipaddress
+    import concurrent.futures
+    
+    if subnet is None:
+        subnet = get_local_network()
+    
+    log.info(f"Scanning network: {subnet} (method: {method})")
+    
+    devices = []
+    
+    if method == "arp":
+        return scan_network_arp(subnet)
+    elif method == "tcp":
+        return scan_network_tcp(subnet)
+    elif method == "nmap" and use_nmap:
+        return scan_network_nmap(subnet)
+    
+    # Auto method: Try ARP first (fast), then TCP scan for missed devices
+    arp_devices = scan_network_arp(subnet)
+    devices.extend(arp_devices)
+    
+    # Also do ping scan for devices not in ARP
+    try:
+        network = ipaddress.ip_network(subnet, strict=False)
+        ips = [str(ip) for ip in network.hosts()]
+        if len(ips) > 254:
+            ips = ips[:254]
+        
+        existing_ips = {d["ip"] for d in devices}
+        
+        def ping_scan(ip: str) -> Optional[dict]:
+            if ip in existing_ips:
+                return None
+            if ping_host(ip, timeout=0.3):
+                device_info = {
+                    "ip": ip,
+                    "online": True,
+                    "hostname": None,
+                    "mac": None,
+                    "plc": None,
+                    "from_ping": True,
+                }
+                try:
+                    import socket
+                    device_info["hostname"] = socket.gethostbyaddr(ip)[0]
+                except Exception:
+                    pass
+                
+                plc_info = identify_device(ip)
+                if plc_info:
+                    device_info["plc"] = plc_info
+                    device_info["device_type"] = plc_info["name"]
+                    device_info["protocol"] = plc_info["protocol"]
+                    device_info["port"] = plc_info["port"]
+                else:
+                    device_info["device_type"] = "Host (Ping)"
+                    device_info["protocol"] = "icmp"
+                    device_info["port"] = None
+                
+                return device_info
+            return None
+        
+        with concurrent.futures.ThreadPoolExecutor(max_workers=100) as executor:
+            results = list(executor.map(ping_scan, ips))
+        
+        devices.extend([d for d in results if d is not None])
+    except Exception as e:
+        log.error(f"Ping scan error: {e}")
+    
+    log.info(f"Found {len(devices)} devices total, {sum(1 for d in devices if d.get('plc'))} PLCs")
+    return devices
+
+
+def scan_network_nmap(subnet: str = None) -> list[dict]:
+    """Scan network using nmap (if installed)."""
+    import subprocess
+    
+    if subnet is None:
+        subnet = get_local_network()
+    
+    devices = []
+    
+    try:
+        # Quick host discovery with nmap
+        result = subprocess.run(
+            ["nmap", "-sn", "-oG", "-", subnet],
+            capture_output=True,
+            text=True,
+            timeout=60
+        )
+        
+        if result.returncode == 0:
+            for line in result.stdout.split("\n"):
+                if line.startswith("Host:"):
+                    parts = line.split()
+                    ip = parts[1].strip("()")
+                    
+                    device_info = {
+                        "ip": ip,
+                        "online": True,
+                        "hostname": parts[2].strip("()") if len(parts) > 2 else None,
+                        "mac": None,
+                        "plc": None,
+                        "from_nmap": True,
+                    }
+                    
+                    # Check for PLC
+                    plc_info = identify_device(ip)
+                    if plc_info:
+                        device_info["plc"] = plc_info
+                        device_info["device_type"] = plc_info["name"]
+                        device_info["protocol"] = plc_info["protocol"]
+                        device_info["port"] = plc_info["port"]
+                    else:
+                        device_info["device_type"] = "Host (nmap)"
+                        device_info["protocol"] = "unknown"
+                        device_info["port"] = None
+                    
+                    devices.append(device_info)
+    except FileNotFoundError:
+        log.warning("nmap not installed, falling back to ARP/TCP scan")
+        return scan_network_arp(subnet)
+    except Exception as e:
+        log.error(f"nmap scan error: {e}")
+    
+    return devices
+
+
+def scan_and_update_devices(diag: OnlineDiagnostics):
+    """Scan network and update device list in diagnostics."""
+    global _last_scan
+    
+    # Rate limit scans
+    if time.time() - _last_scan < _scan_interval:
+        return
+    
+    _last_scan = time.time()
+    
+    subnet = get_local_network()
+    devices = scan_network_for_devices(subnet)
+    
+    # Track which devices we've seen
+    seen_ips = set()
+    
+    for dev in devices:
+        ip = dev["ip"]
+        seen_ips.add(ip)
+        
+        # Create or update device status
+        device_id = f"net-{ip.replace('.', '-')}"
+        
+        # Check if device already exists
+        existing = None
+        for d in diag.devices.values():
+            if d.host == ip:
+                existing = d
+                break
+        
+        if existing:
+            # Update existing device
+            existing.last_seen = time.time()
+            if dev.get("plc"):
+                existing.state = ConnectionState.ONLINE
+                existing.protocol = dev["protocol"]
+                existing.port = dev.get("port", existing.port)
+            else:
+                existing.state = ConnectionState.ONLINE
+        else:
+            # Add new device
+            is_plc = dev.get("plc") is not None
+            diag.add_device(DeviceStatus(
+                device_id=device_id,
+                device_name=dev.get("device_type", f"Host {ip}"),
+                host=ip,
+                port=dev.get("port", 0) or 0,
+                protocol=dev.get("protocol", "unknown"),
+                state=ConnectionState.ONLINE,
+                connected_at=time.time(),
+                last_seen=time.time(),
+                response_time_ms=0,
+            ))
+    
+    # Mark devices as offline if not seen
+    for d in list(diag.devices.values()):
+        if d.host not in seen_ips and d.device_id.startswith("net-"):
+            d.state = ConnectionState.OFFLINE
+            d.last_seen = time.time()
 
 
 def get_diagnostics() -> OnlineDiagnostics:
@@ -1092,36 +1615,23 @@ def get_diagnostics() -> OnlineDiagnostics:
     global _diag
     if _diag is None:
         _diag = OnlineDiagnostics()
-        # Add some demo devices
-        _diag.add_device(DeviceStatus(
-            device_id="plc-1",
-            device_name="S7-1500",
-            host="192.168.0.1",
-            port=102,
-            protocol="s7",
-            state=ConnectionState.ONLINE,
-            connected_at=time.time(),
-            last_seen=time.time(),
-            response_time_ms=2.5,
-            polls_total=1000,
-            polls_success=998,
-        ))
-        _diag.add_device(DeviceStatus(
-            device_id="logo-1",
-            device_name="LOGO! 8",
-            host="192.168.0.10",
-            port=102,
-            protocol="s7",
-            state=ConnectionState.ONLINE,
-            connected_at=time.time(),
-            last_seen=time.time(),
-            response_time_ms=5.2,
-            polls_total=500,
-            polls_success=500,
-        ))
         
-        # Start monitoring
+        # Initial network scan
+        scan_and_update_devices(_diag)
+        
+        # Start background monitoring and periodic rescans
         _diag.start_monitoring(1.0)
+        
+        # Start periodic network rescan thread
+        def rescan_loop():
+            while True:
+                time.sleep(_scan_interval)
+                try:
+                    scan_and_update_devices(_diag)
+                except Exception as e:
+                    log.error(f"Rescan error: {e}")
+        
+        threading.Thread(target=rescan_loop, daemon=True, name="net-scan").start()
     
     return _diag
 
@@ -1198,6 +1708,37 @@ def handle_online_api(path: str, method: str, body: dict, diag: OnlineDiagnostic
         return 200, {
             "success": True,
             "summary": diag.get_summary(),
+        }
+    
+    # POST /api/online/scan - Trigger manual network scan
+    if path == "/api/online/scan" and method == "POST":
+        global _last_scan
+        _last_scan = 0  # Force rescan
+        subnet = body.get("subnet") if body else None
+        
+        if subnet:
+            devices = scan_network_for_devices(subnet)
+        else:
+            devices = scan_network_for_devices(get_local_network())
+        
+        # Update diagnostics
+        scan_and_update_devices(diag)
+        
+        return 200, {
+            "success": True,
+            "devices_found": len(devices),
+            "devices": devices,
+            "plcs_found": sum(1 for d in devices if d.get("plc")),
+        }
+    
+    # GET /api/online/devices - Get devices (with network info)
+    if path == "/api/online/devices" and method == "GET":
+        devices = diag.get_all_devices()
+        return 200, {
+            "success": True,
+            "devices": devices,
+            "subnet": get_local_network(),
+            "last_scan": _last_scan,
         }
     
     return 404, {"success": False, "error": "Not found"}
