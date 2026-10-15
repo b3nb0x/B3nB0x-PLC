@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        16%{?dist}
+Release:        17%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -233,6 +233,19 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Thu Oct 15 2026 b3n-secu <secu@blitz-one.de> - 1.0.0-17
+- LOGO! 8 (0BA8) specific detection and documentation
+- New: identify_logo8() - model-specific detection
+- New: LOGO8_VM_MAP - VM memory mapping table
+- New: LOGO8_PORTS - port/protocol mapping
+- Web UI: Shows VM-Mapping for LOGO! devices
+- Web UI: Enhanced config hints for 0BA8
+- Web UI: Shows ports (102, 510, 80) and protocols
+- New doc: docs/LOGO8_DETECTION.md (complete guide)
+- Detection by MAC (00:1C:06 = LOGO! 8)
+- Detection by ports (102=S7, 510=Modbus, 80=Web)
+- Status: ready / webserver_only / needs_config / unknown
+
 * Thu Oct 15 2026 b3n-secu <secu@blitz-one.de> - 1.0.0-16
 - Online Diagnose: Siemens MAC address detection
 - Detects LOGO! and S7 devices by MAC OUI (even without open ports)
