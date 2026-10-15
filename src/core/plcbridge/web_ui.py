@@ -1,22 +1,38 @@
 """Modern Web UI for PLC-Bridge - Dashboard & Module Management.
 
+BASE MODULE - Always running!
+All other UIs are accessible through this single port (8090) via:
+- Direct routes (embedded pages)
+- Reverse proxy (for external services)
+
 Features:
 - Modern, responsive design (Dark/Light mode)
 - Module management (enable/disable/restart)
 - Live status monitoring
-- Quick access to all sub-UIs (HMI, Engineering, REST API)
+- Reverse proxy to all sub-UIs (HMI, Engineering, REST API, Simulator)
 - Real-time updates via WebSocket
 - Self-explanatory, intuitive interface
 
-Routes:
+Routes (ALL on port 8090):
     /                   - Dashboard (module overview)
     /modules            - Module management
     /modules/<id>       - Module detail & configuration
-    /hmi                - HMI Dashboard (embedded)
-    /engineering        - Engineering Editor (embedded)
-    /api/*              - REST API (proxied from rest-api module)
-    /api/modules        - Module management API
-    /api/status         - System status API
+    /projects           - Project management
+    /hardware           - Hardware configurator
+    /lad                - LAD Editor
+    /fbd                - FBD Editor
+    /sfc                - SFC Editor
+    /online             - Online diagnostics
+    /simulator          - Simulator control
+    /trace              - Trace/Record
+    /libraries          - Library manager
+    /versioning         - Git version control
+    /multiuser          - Teamwork
+    /deployment         - Deployment
+    /hmi                - HMI Dashboard (PROXY to :8088)
+    /engineering        - Engineering Editor (PROXY to :8080)
+    /api/*              - REST API (PROXY to :8089)
+    /simulator-web/*    - Simulator Webserver (PROXY to :8080)
 """
 from __future__ import annotations
 
@@ -24,11 +40,98 @@ import json
 import logging
 import os
 import threading
+import urllib.request
+import urllib.error
 from http.server import HTTPServer, BaseHTTPRequestHandler
 from typing import Optional
 from urllib.parse import urlparse, parse_qs
 
 log = logging.getLogger("plcbridge.web_ui")
+
+
+# Reverse Proxy Configuration
+# Maps URL paths to backend services
+PROXY_ROUTES = {
+    "/hmi": {"host": "127.0.0.1", "port": 8088, "strip_prefix": True},
+    "/engineering": {"host": "127.0.0.1", "port": 8080, "strip_prefix": True},
+    "/api/rest": {"host": "127.0.0.1", "port": 8089, "strip_prefix": False, "target_prefix": "/api"},
+    "/simulator-web": {"host": "127.0.0.1", "port": 8080, "strip_prefix": True},
+}
+
+
+def proxy_request(handler, route_config: dict, path: str, method: str, body: bytes = None):
+    """Forward a request to a backend service (reverse proxy)."""
+    host = route_config["host"]
+    port = route_config["port"]
+    strip = route_config.get("strip_prefix", True)
+    target_prefix = route_config.get("target_prefix", "")
+    
+    # Build target URL
+    if strip:
+        # Remove the route prefix (e.g., /hmi/foo -> /foo)
+        prefix = path.split("?")[0]
+        for route_path in PROXY_ROUTES:
+            if prefix.startswith(route_path):
+                path = prefix[len(route_path):] or "/"
+                if "?" in path:
+                    path = path + "?" + path.split("?")[1]
+                break
+    
+    target_path = target_prefix + path
+    if "?" in target_path:
+        pass  # Keep query string
+    
+    url = f"http://{host}:{port}{target_path}"
+    log.debug(f"Proxy: {method} {handler.path} -> {url}")
+    
+    try:
+        # Build request
+        req = urllib.request.Request(url, method=method)
+        
+        # Copy headers (except Host)
+        for key, value in handler.headers.items():
+            if key.lower() not in ("host", "content-length"):
+                req.add_header(key, value)
+        
+        # Add body for POST/PUT
+        data = body
+        if data is None and method in ("POST", "PUT", "PATCH"):
+            content_length = int(handler.headers.get("Content-Length", 0))
+            if content_length > 0:
+                data = handler.rfile.read(content_length)
+        
+        # Make request
+        with urllib.request.urlopen(req, data=data, timeout=30) as response:
+            response_body = response.read()
+            response_headers = dict(response.headers)
+            status = response.status
+            
+            # Send response back to client
+            handler.send_response(status)
+            for key, value in response_headers.items():
+                if key.lower() not in ("transfer-encoding", "connection", "content-length"):
+                    handler.send_header(key, value)
+            handler.send_header("Content-Length", str(len(response_body)))
+            handler.end_headers()
+            handler.wfile.write(response_body)
+            
+    except urllib.error.HTTPError as e:
+        # Forward error response
+        error_body = e.read()
+        handler.send_response(e.code)
+        handler.send_header("Content-Type", e.headers.get("Content-Type", "text/plain"))
+        handler.send_header("Content-Length", str(len(error_body)))
+        handler.end_headers()
+        handler.wfile.write(error_body)
+        
+    except Exception as e:
+        log.error(f"Proxy error: {e}")
+        error_msg = f"Proxy error: Backend service not available ({e})".encode()
+        handler.send_response(502)
+        handler.send_header("Content-Type", "text/plain")
+        handler.send_header("Content-Length", str(len(error_msg)))
+        handler.end_headers()
+        handler.wfile.write(error_msg)
 
 
 # Modern CSS Design System
@@ -845,57 +948,11 @@ function toggleSidebar() {
 }
 
 // ============================================================================
-// Dynamic URL Rewriting for Network Access
-// Rewrites all links to use the current host (IP or hostname)
-// Works with data-port attributes for external services
+// All links are RELATIVE - no rewriting needed!
+// Everything runs on the same port (8090) via reverse proxy
 // ============================================================================
-function rewriteLinks() {
-    const hostname = window.location.hostname;
-    const protocol = window.location.protocol;
-    
-    // Rewrite navigation links with data-port attribute
-    document.querySelectorAll('a.link-external[data-port]').forEach(link => {
-        const port = link.getAttribute('data-port');
-        const path = link.getAttribute('data-path') || '/';
-        link.href = `${protocol}//${hostname}:${port}${path}`;
-    });
-    
-    // Rewrite module card "Open" buttons
-    // These have data-port and the href is a relative path like "/" or "/api"
-    document.querySelectorAll('.module-card a.link-external[data-port]').forEach(link => {
-        const port = link.getAttribute('data-port');
-        let path = link.getAttribute('href') || '/';
-        // If href is a full URL with localhost, extract path
-        if (path.includes('localhost') || path.includes('127.0.0.1')) {
-            try {
-                const url = new URL(path);
-                path = url.pathname;
-            } catch(e) {
-                path = '/';
-            }
-        }
-        link.href = `${protocol}//${hostname}:${port}${path}`;
-    });
-    
-    // Rewrite any remaining localhost links
-    document.querySelectorAll('a[href*="localhost"], a[href*="127.0.0.1"]').forEach(link => {
-        if (!link.hasAttribute('data-port') && !link.classList.contains('link-external')) {
-            try {
-                const url = new URL(link.href);
-                link.href = `${protocol}//${hostname}:${url.port}${url.pathname}`;
-            } catch(e) { /* ignore */ }
-        }
-    });
-    
-    console.log('Links rewritten for host:', hostname);
-}
-
-// Run on page load
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', rewriteLinks);
-} else {
-    rewriteLinks();
-}
+// No JavaScript URL rewriting required anymore!
+// All links like /hmi, /engineering, /api/rest work automatically
 """
 
 
@@ -956,15 +1013,22 @@ def get_dashboard_html(manager) -> str:
         enabled_class = "enabled" if m.enabled else ""
         error_class = "error" if m.state.value == "error" else ""
         
-        # Quick links (with data-port attribute for dynamic URL rewriting)
+        # Quick links - ALL via Web Dashboard (port 8090)
+        # No more external ports shown!
         links_html = ""
-        if m.url and m.enabled:
-            # Extract port from URL for dynamic rewriting
-            port = m.port if m.port else ''
-            links_html = f'<a href="{m.url}" data-port="{port}" target="_blank" class="btn btn-secondary btn-sm link-external">Open ↗</a>'
+        if m.url and m.enabled and m.id not in ("core", "web-ui"):
+            # URL is a path on the Web Dashboard (e.g., /hmi, /engineering, /api/rest)
+            links_html = f'<a href="{m.url}" target="_blank" class="btn btn-primary btn-sm">Open →</a>'
         
-        # Port info
-        port_info = f'<span>🔌 Port {m.port}</span>' if m.port else ''
+        # Show access path instead of port
+        if m.url and m.id not in ("core", "web-ui"):
+            access_info = f'<span>🔗 {m.url}</span>'
+        elif m.id == "web-ui":
+            access_info = '<span>🏠 Basis-Modul (immer aktiv)</span>'
+        elif m.id == "core":
+            access_info = '<span>⚙️ System-Kern</span>'
+        else:
+            access_info = f'<span>🔌 Port {m.port} (intern)</span>' if m.port else ''
         
         modules_html += f"""
         <div class="module-card {enabled_class} {error_class}" data-category="{m.category}">
@@ -979,7 +1043,7 @@ def get_dashboard_html(manager) -> str:
                 <span class="status-badge status-{state_class}">{m.state.value}</span>
             </div>
             <div class="module-meta">
-                {port_info}
+                {access_info}
                 <span>📦 v{m.version}</span>
             </div>
             <div class="module-actions">
@@ -987,7 +1051,7 @@ def get_dashboard_html(manager) -> str:
                      onclick="toggleModule('{m.id}', {str(m.enabled).lower()})" 
                      title="{'Disable' if m.enabled else 'Enable'} module">
                 </div>
-                {f'<button class="btn btn-secondary btn-sm" onclick="restartModule(\'{m.id}\')">🔄 Restart</button>' if m.enabled and m.id != 'core' else ''}
+                {f'<button class="btn btn-secondary btn-sm" onclick="restartModule(\'{m.id}\')">🔄 Restart</button>' if m.enabled and m.id not in ('core', 'web-ui') else ''}
                 {links_html}
             </div>
         </div>
@@ -1021,30 +1085,45 @@ def get_dashboard_html(manager) -> str:
                     </a>
                 </div>
                 <div class="nav-section">
-                    <div class="nav-section-title">Interfaces</div>
-                    <a href="#" data-port="8088" target="_blank" class="nav-item link-external">
+                    <div class="nav-section-title">Interfaces (alle über Port 8090)</div>
+                    <a href="/hmi" target="_blank" class="nav-item">
                         <span class="icon">📊</span>
-                        <span>HMI</span>
+                        <span>HMI Dashboard</span>
                     </a>
-                    <a href="#" data-port="8080" target="_blank" class="nav-item link-external">
+                    <a href="/engineering" target="_blank" class="nav-item">
                         <span class="icon">💻</span>
                         <span>Engineering</span>
                     </a>
-                    <a href="#" data-port="8089" data-path="/api" target="_blank" class="nav-item link-external">
+                    <a href="/api/rest" target="_blank" class="nav-item">
                         <span class="icon">🌐</span>
                         <span>REST API</span>
                     </a>
-                    <a href="#" data-port="8090" data-path="/online" class="nav-item link-external">
+                </div>
+                <div class="nav-section">
+                    <div class="nav-section-title">Tools (integriert)</div>
+                    <a href="/online" class="nav-item">
                         <span class="icon">🔍</span>
                         <span>Online Diagnose</span>
                     </a>
-                    <a href="#" data-port="8090" data-path="/simulator" class="nav-item link-external">
+                    <a href="/simulator" class="nav-item">
                         <span class="icon">🎮</span>
                         <span>Simulator</span>
                     </a>
-                    <a href="#" data-port="8090" data-path="/trace" class="nav-item link-external">
+                    <a href="/trace" class="nav-item">
                         <span class="icon">📈</span>
                         <span>Trace/Record</span>
+                    </a>
+                    <a href="/lad" class="nav-item">
+                        <span class="icon">⚡</span>
+                        <span>LAD Editor</span>
+                    </a>
+                    <a href="/fbd" class="nav-item">
+                        <span class="icon">🔲</span>
+                        <span>FBD Editor</span>
+                    </a>
+                    <a href="/sfc" class="nav-item">
+                        <span class="icon">🔄</span>
+                        <span>SFC Editor</span>
                     </a>
                 </div>
                 <div class="nav-section">
@@ -1133,6 +1212,19 @@ class WebUIHandler(BaseHTTPRequestHandler):
         manager = self.manager
 
         try:
+            # Check proxy routes FIRST
+            for route_path, route_config in PROXY_ROUTES.items():
+                if path == route_path or path.startswith(route_path + "/"):
+                    proxy_request(self, route_config, path, "GET")
+                    return
+            
+            # API proxy for REST API (port 8089)
+            if path.startswith("/api/rest/"):
+                # Rewrite /api/rest/xxx to /api/xxx on backend
+                backend_path = "/api/" + path[len("/api/rest/"):]
+                proxy_request(self, {"host": "127.0.0.1", "port": 8089, "strip_prefix": False}, backend_path, "GET")
+                return
+            
             # Dashboard
             if path == "/" or path == "/dashboard":
                 self._send_html(get_dashboard_html(manager))
@@ -1372,6 +1464,18 @@ class WebUIHandler(BaseHTTPRequestHandler):
         manager = self.manager
 
         try:
+            # Check proxy routes FIRST
+            for route_path, route_config in PROXY_ROUTES.items():
+                if path == route_path or path.startswith(route_path + "/"):
+                    proxy_request(self, route_config, path, "POST")
+                    return
+            
+            # API proxy for REST API
+            if path.startswith("/api/rest/"):
+                backend_path = "/api/" + path[len("/api/rest/"):]
+                proxy_request(self, {"host": "127.0.0.1", "port": 8089, "strip_prefix": False}, backend_path, "POST")
+                return
+            
             # Project API (Step 1)
             if path.startswith("/api/projects"):
                 from .project_ui import handle_project_api
@@ -1521,11 +1625,24 @@ class WebUIHandler(BaseHTTPRequestHandler):
         self.end_headers()
 
 
-def run_web_ui(host: str = "0.0.0.0", port: int = 8090, manager=None):
-    """Run the modern Web UI server."""
+def run_web_ui(host: str = "0.0.0.0", port: int = 8090, manager=None, start_modules: bool = True):
+    """Run the modern Web UI server.
+    
+    Args:
+        host: Bind host
+        port: Port to listen on
+        manager: Module manager instance
+        start_modules: If True, start all enabled modules (default: True)
+                      If False, run standalone (only Web UI, no other modules)
+    """
     if manager is None:
         from .modules import get_manager
         manager = get_manager()
+        if start_modules:
+            # Start all enabled modules
+            for info in manager.list_modules():
+                if info.enabled and info.id not in ("core", "web-ui"):
+                    manager.enable_module(info.id)
 
     WebUIHandler.manager = manager
 
@@ -1533,8 +1650,8 @@ def run_web_ui(host: str = "0.0.0.0", port: int = 8090, manager=None):
     
     print(f"\n🖥️  PLC-Bridge Web Dashboard")
     print(f"   URL:     http://{host}:{port}")
-    print(f"   Modules: http://{host}:{port}/api/modules")
-    print(f"   Status:  http://{host}:{port}/api/status")
+    print(f"   All UIs accessible via reverse proxy!")
+    print(f"   /hmi, /engineering, /api/rest, etc.")
     print("")
     
     try:
@@ -1544,11 +1661,62 @@ def run_web_ui(host: str = "0.0.0.0", port: int = 8090, manager=None):
         server.shutdown()
 
 
+def run_web_ui_standalone(host: str = "0.0.0.0", port: int = 8090):
+    """Run Web UI standalone (without starting other modules).
+    
+    Use this when other modules run as separate services.
+    Creates a minimal module manager that doesn't start any modules.
+    """
+    from .modules import ModuleManager, ModuleInfo, ModuleState
+    
+    # Create a minimal manager with NO enabled modules
+    # (except core and web-ui which are always "running")
+    manager = ModuleManager.__new__(ModuleManager)  # Create without __init__
+    manager.config_dir = "/tmp/plcbridge-web"
+    manager.config_file = "/tmp/plcbridge-web/modules.json"
+    manager._modules = {}
+    manager._infos = {}
+    manager._lock = __import__("threading").Lock()
+    manager._running = False
+    
+    # Register only core and web-ui as "running" (for display)
+    from .modules import CoreModule, WebUIModule
+    manager._infos["core"] = ModuleInfo(
+        id="core", name="Core Daemon", description="Main PLC-Bridge daemon",
+        icon="⚙️", category="core", enabled=True, state=ModuleState.RUNNING
+    )
+    manager._infos["web-ui"] = ModuleInfo(
+        id="web-ui", name="Web Dashboard", description="This Web Dashboard (BASE)",
+        icon="🖥️", category="core", enabled=True, state=ModuleState.RUNNING, port=port, url="/"
+    )
+    
+    # Register other modules as "stopped" (they run separately)
+    other_modules = [
+        ("mqtt", "MQTT Bridge", "📡", "connectivity"),
+        ("rest-api", "REST API", "🌐", "ui"),
+        ("hmi", "HMI Dashboard", "📊", "ui"),
+        ("engineering", "Engineering Editor", "💻", "ui"),
+        ("opcua-server", "OPC-UA Server", "🔷", "connectivity"),
+    ]
+    for mid, name, icon, cat in other_modules:
+        manager._infos[mid] = ModuleInfo(
+            id=mid, name=name, description=f"{name} (via separate service)",
+            icon=icon, category=cat, enabled=False, state=ModuleState.STOPPED
+        )
+    
+    run_web_ui(host=host, port=port, manager=manager, start_modules=False)
+
+
 if __name__ == "__main__":
     import argparse
-    ap = argparse.ArgumentParser(description="PLC-Bridge Modern Web UI")
+    ap = argparse.ArgumentParser(description="PLC-Bridge Modern Web UI (BASE MODULE - always running)")
     ap.add_argument("--host", default="0.0.0.0")
     ap.add_argument("--port", "-p", type=int, default=8090)
+    ap.add_argument("--with-modules", action="store_true", 
+                    help="Start all enabled modules (default: standalone, modules run separately)")
     args = ap.parse_args()
     
-    run_web_ui(args.host, args.port)
+    if args.with_modules:
+        run_web_ui(args.host, args.port, start_modules=True)
+    else:
+        run_web_ui_standalone(args.host, args.port)

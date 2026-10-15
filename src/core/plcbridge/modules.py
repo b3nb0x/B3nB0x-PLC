@@ -289,52 +289,54 @@ class ModuleManager:
             requires=["core"],
         ), OPCUAClientModule)
 
-        # REST API (Port 8089, auto-fallback if busy)
+        # REST API (accessible via Web Dashboard proxy at /api/rest/*)
         self.register_module(ModuleInfo(
             id="rest-api",
             name="REST API",
-            description="HTTP REST API for OPC-UA and PLC values (opc-blockly-Bridge style)",
+            description="HTTP REST API for OPC-UA and PLC values (via /api/rest/*)",
             icon="🌐",
             category="ui",
-            requires=["core"],
+            requires=["core", "web-ui"],  # Requires web-ui for proxy
             port=8089,
-            url="/api",  # Relative path - will be rewritten by JS
+            url="/api/rest",  # Via Web Dashboard proxy
         ), RestAPIModule)
 
-        # Web UI (Dashboard) - Port 8090, auto-fallback if busy
+        # Web UI (Dashboard) - ALWAYS ACTIVE like core (BASE MODULE)
         self.register_module(ModuleInfo(
             id="web-ui",
             name="Web Dashboard",
-            description="Modern web interface for monitoring and control",
+            description="Modern web interface - BASE MODULE (always running, all UIs accessible here)",
             icon="🖥️",
-            category="ui",
+            category="core",  # Core category - always active
             requires=["core"],
+            enabled=True,  # Always enabled!
+            state=ModuleState.RUNNING,
             port=8090,
-            url="/",  # Relative path - current page
+            url="/",  # This IS the main interface
         ), WebUIModule)
 
-        # HMI (soft dependency on mqtt) - Port 8088, auto-fallback if busy
+        # HMI (accessible via Web Dashboard proxy at /hmi/*)
         self.register_module(ModuleInfo(
             id="hmi",
             name="HMI Dashboard",
-            description="Web-based HMI for live values and control",
+            description="Web-based HMI for live values (via /hmi/*)",
             icon="📊",
             category="ui",
-            requires=["core"],  # mqtt is optional
+            requires=["core", "web-ui"],  # Via web-ui proxy
             port=8088,
-            url="/",  # Relative path - will be rewritten by JS
+            url="/hmi",  # Via Web Dashboard proxy
         ), HMIModule)
 
-        # Engineering Editor - Port 8080, auto-fallback if busy
+        # Engineering Editor (accessible via Web Dashboard proxy at /engineering/*)
         self.register_module(ModuleInfo(
             id="engineering",
             name="Engineering Editor",
-            description="IEC 61131-3 ST editor with soft runtime",
+            description="IEC 61131-3 ST editor (via /engineering/*)",
             icon="💻",
             category="ui",
-            requires=["core"],
+            requires=["core", "web-ui"],  # Via web-ui proxy
             port=8080,
-            url="/",  # Relative path - will be rewritten by JS
+            url="/engineering",  # Via Web Dashboard proxy
         ), EngineeringModule)
 
         # Node-RED (soft dependency on mqtt)
@@ -653,7 +655,7 @@ class RestAPIModule(Module):
             self._bridge = OPCRestBridge(config)
             self._bridge.start()
             self.info.port = port
-            self.info.url = "/api"  # Relative - rewritten by JS
+            self.info.url = "/api/rest"  # Via Web Dashboard proxy
             return True
         except Exception as e:
             log.error("REST API start failed: %s", e)
@@ -731,7 +733,7 @@ class HMIModule(Module):
                 name="hmi"
             )
             self.info.port = port
-            self.info.url = "/"  # Relative - rewritten by JS
+            self.info.url = "/hmi"  # Via Web Dashboard proxy
             return True
         except ImportError as e:
             log.warning("HMI server not available: %s", e)
@@ -776,7 +778,7 @@ class EngineeringModule(Module):
             
             self.run_background(run, name="engineering")
             self.info.port = port
-            self.info.url = "/"  # Relative - rewritten by JS
+            self.info.url = "/engineering"  # Via Web Dashboard proxy
             return True
         except ImportError as e:
             log.warning("Engineering editor not available (plcbridge_eng not installed): %s", e)
