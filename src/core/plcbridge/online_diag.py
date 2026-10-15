@@ -637,10 +637,30 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
         if needs_config:
             config_hint_html = f"""
             <div style="margin-top: 0.75rem; padding: 0.75rem; background: var(--bg-tertiary); border-radius: var(--radius-md); font-size: 0.875rem;">
-                <strong>⚠️ Konfiguration erforderlich:</strong><br>
+                <strong>⚠️ Konfiguration erforderlich (LOGO! 8 / 0BA8):</strong><br>
                 <span style="color: var(--text-muted);">
-                    In LOGO! Soft Comfort: <code>Extras → Ethernet-Verbindungen → S7-Verbindung hinzufügen</code><br>
-                    Dann im Programm: Netzwerkeingang/-ausgang (NI/NQ) einfügen und auf LOGO! laden.
+                    In LOGO! Soft Comfort:<br>
+                    1. <code>Extras → Ethernet-Verbindungen → S7-Verbindung (Server)</code><br>
+                    2. <code>Tools → Parameter VM Mapping</code> - Variablen zuweisen<br>
+                    3. Programm übertragen & RUN schalten<br><br>
+                    <strong>VM-Speicher:</strong> 850 Bytes (V0.0 - V849.7)<br>
+                    <strong>Ports:</strong> 102 (S7), 510 (Modbus), 80 (Webserver)
+                </span>
+            </div>
+            """
+        
+        # LOGO! 8 specific info (VM map)
+        logo_info_html = ""
+        if protocol in ("logo", "s7?") and "LOGO" in dev.get('device_name', ''):
+            logo_info_html = f"""
+            <div style="margin-top: 0.75rem; padding: 0.75rem; background: var(--bg-secondary); border-radius: var(--radius-md); font-size: 0.75rem;">
+                <strong>🟡 LOGO! 8 VM-Mapping:</strong><br>
+                <span style="color: var(--text-muted);">
+                    📥 Eingänge I1-I24: V0-V23<br>
+                    📤 Ausgänge Q1-Q20: V512-V531<br>
+                    🧠 Merker M1-M64: V800-V863<br>
+                    📊 Analog AI1-AI8: VW0-VW14<br>
+                    📈 Analog AQ1-AQ4: VW32-VW38
                 </span>
             </div>
             """
@@ -672,6 +692,7 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
                 </div>
             </div>
             {config_hint_html}
+            {logo_info_html}
             <div style="margin-top: 0.75rem; display: flex; gap: 0.5rem;">
                 <button class="btn btn-primary btn-sm" onclick="connectDevice('{dev['device_id']}')" {'disabled' if needs_config else ''}>▶️ Verbinden</button>
                 <button class="btn btn-secondary btn-sm" onclick="testDevice('{dev['device_id']}')">🔍 Testen</button>
@@ -1676,8 +1697,80 @@ SIEMENS_MAC_PREFIXES = {
     "00:80:e1": ("Siemens", "🔷"),
     "00:1b:1b": ("Siemens", "🔷"),
     "08:00:06": ("Siemens", "🔷"),
-    "00:1c:06:10": ("LOGO! 7/8", "🟡"),  # More specific
+    "00:1c:06:10": ("LOGO! 8 (0BA8)", "🟡"),  # LOGO! 8 specific
 }
+
+# LOGO! 8 (0BA8) VM Memory Map
+LOGO8_VM_MAP = {
+    "digital_inputs": {"range": "V0-V23", "description": "Digitale Eingänge I1-I24", "icon": "📥"},
+    "digital_outputs": {"range": "V512-V531", "description": "Digitale Ausgänge Q1-Q20", "icon": "📤"},
+    "markers": {"range": "V800-V863", "description": "Merker M1-M64", "icon": "🧠"},
+    "analog_inputs": {"range": "VW0-VW14", "description": "Analoge Eingänge AI1-AI8", "icon": "📊"},
+    "analog_outputs": {"range": "VW32-VW38", "description": "Analoge Ausgänge AQ1-AQ4", "icon": "📈"},
+}
+
+# LOGO! 8 specific ports and protocols
+LOGO8_PORTS = {
+    102: {"protocol": "s7", "name": "S7/LOGO! Protocol", "description": "Hauptport für snap7 (VM-Zugriff)"},
+    510: {"protocol": "modbus", "name": "Modbus TCP (LOGO!)", "description": "LOGO!-spezifischer Modbus"},
+    502: {"protocol": "modbus", "name": "Modbus TCP", "description": "Standard Modbus"},
+    80: {"protocol": "http", "name": "Webserver", "description": "Integrierter Webserver (HTML)"},
+    8080: {"protocol": "http", "name": "Webserver (Alt)", "description": "Alternativer Webserver-Port"},
+}
+
+
+def identify_logo8(ip: str) -> Optional[dict]:
+    """Specific detection for LOGO! 8 (0BA8) devices.
+    
+    Checks:
+    - MAC address (OUI 00:1C:06)
+    - S7 port (102)
+    - LOGO! Modbus port (510)
+    - Webserver ports (80, 8080)
+    """
+    info = {
+        "model": "LOGO! 8 (0BA8)",
+        "mac_detected": False,
+        "s7_available": False,
+        "modbus_available": False,
+        "webserver_available": False,
+        "ports_open": [],
+        "vm_size": 850,  # Bytes
+        "config_status": "unknown",
+    }
+    
+    # Check MAC
+    mac = get_mac_from_arp(ip)
+    if mac and identify_by_mac(mac):
+        info["mac_detected"] = True
+        info["mac"] = mac
+    
+    # Check ports
+    for port, port_info in LOGO8_PORTS.items():
+        if check_port(ip, port, timeout=0.3):
+            info["ports_open"].append(port)
+            if port == 102:
+                info["s7_available"] = True
+            elif port in (502, 510):
+                info["modbus_available"] = True
+            elif port in (80, 8080):
+                info["webserver_available"] = True
+    
+    # Determine config status
+    if info["s7_available"]:
+        info["config_status"] = "ready"
+        info["status_text"] = "Bereit für S7-Verbindung"
+    elif info["webserver_available"]:
+        info["config_status"] = "webserver_only"
+        info["status_text"] = "Nur Webserver aktiv (S7 nicht konfiguriert)"
+    elif info["mac_detected"]:
+        info["config_status"] = "needs_config"
+        info["status_text"] = "Erkannt, aber keine Kommunikation aktiv"
+    else:
+        info["config_status"] = "unknown"
+        info["status_text"] = "Nicht als LOGO! erkannt"
+    
+    return info if info["mac_detected"] or info["ports_open"] else None
 
 
 def identify_by_mac(mac: str) -> Optional[dict]:
