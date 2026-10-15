@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        11%{?dist}
+Release:        13%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -233,6 +233,37 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Thu Oct 15 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-13
+- Enhanced network scanning: Multiple methods (ARP, TCP, Ping, nmap)
+- New: get_arp_table() - reads system ARP table (fast, no ping needed)
+- New: scan_network_arp() - uses ARP table for device discovery
+- New: scan_network_tcp() - TCP port scan (22, 80, 443, 102, 502, etc.)
+- New: scan_network_nmap() - uses nmap if installed
+- Auto method: ARP first, then TCP, then Ping for complete coverage
+- Scan methods configurable via API (method=arp|tcp|ping|nmap|auto)
+- Devices now show MAC address from ARP table
+- Devices tagged with discovery method (ARP/TCP/Ping/nmap)
+- Open ports listed for TCP-discovered devices
+- Faster and more reliable than ping-only scanning
+- Works even if ICMP (ping) is blocked
+
+* Thu Oct 15 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-12
+- Online Diagnose: Real network scanning (no more demo devices!)
+- New: ping_host() - checks if host is online via ICMP ping
+- New: check_port() - checks if TCP port is open
+- New: identify_device() - identifies PLC type by port (S7/Modbus/OPC-UA/LOGO!)
+- New: scan_network_for_devices() - full subnet scan (parallel, fast)
+- New: scan_and_update_devices() - updates device list automatically
+- New API: POST /api/online/scan - manual network scan trigger
+- New API: GET /api/online/devices - includes subnet and last scan time
+- Auto-rescan every 30 seconds in background
+- Web UI: "Netzwerk scannen" button with progress
+- Web UI: Shows subnet, last scan time, scan status
+- Web UI: Auto-scan on first load if no devices found
+- Devices now show real IP, hostname, protocol, port
+- Offline devices marked automatically after scan
+- Removed hardcoded demo devices (S7-1500, LOGO! 8)
+
 * Thu Oct 15 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-11
 - Added systemd services for HMI and Engineering backends:
   * plcbridge-hmi.service (port 8088, backend for /hmi proxy)
