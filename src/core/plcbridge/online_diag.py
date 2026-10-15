@@ -593,44 +593,82 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
     """Generate the online diagnostics page."""
     from .web_ui import MODERN_CSS, MODERN_JS
     
-    # Device cards
+    # Device cards - ONLY supported PLC types
     devices_html = ""
-    for dev in diag.get_all_devices():
+    plc_devices = [d for d in diag.get_all_devices() if d.get("protocol") in SUPPORTED_PLC_TYPES]
+    
+    # Icon mapping for PLC types
+    plc_icons = {
+        "logo": "🟡",
+        "s7": "🔷",
+        "modbus": "🔌",
+        "opcua": "🔗",
+    }
+    
+    for dev in plc_devices:
         state_class = dev["state"]
+        protocol = dev.get("protocol", "unknown")
+        icon = plc_icons.get(protocol, "📦")
+        
+        # State badge
+        if state_class == "online":
+            state_badge = '<span class="badge-modified" style="background: var(--success);">🟢 ONLINE</span>'
+        elif state_class == "offline":
+            state_badge = '<span class="badge-modified" style="background: var(--text-muted);">⚪ OFFLINE</span>'
+        else:
+            state_badge = f'<span class="badge-modified">{state_class.upper()}</span>'
+        
         devices_html += f"""
-        <div class="device-card">
+        <div class="device-card" style="border-left: 4px solid {'var(--success)' if state_class == 'online' else 'var(--text-muted)'};">
             <div class="device-card-header">
                 <div class="device-status-led {state_class}"></div>
+                <div style="font-size: 1.5rem;">{icon}</div>
                 <div class="device-name">{dev['device_name']}</div>
-                <span class="badge-modified">{dev['protocol'].upper()}</span>
+                {state_badge}
             </div>
             <div class="device-info">
                 <div class="device-info-item">
-                    <span class="device-info-label">Adresse</span>
-                    <span class="device-info-value">{dev['host']}:{dev['port']}</span>
+                    <span class="device-info-label">IP-Adresse</span>
+                    <span class="device-info-value" style="font-family: monospace;">{dev['host']}</span>
                 </div>
                 <div class="device-info-item">
-                    <span class="device-info-label">Status</span>
-                    <span class="device-info-value">{dev['state']}</span>
+                    <span class="device-info-label">Port</span>
+                    <span class="device-info-value">{dev['port']}</span>
                 </div>
                 <div class="device-info-item">
-                    <span class="device-info-label">Antwortzeit</span>
-                    <span class="device-info-value">{dev['response_time_ms']:.1f} ms</span>
+                    <span class="device-info-label">Protokoll</span>
+                    <span class="device-info-value">{protocol.upper()}</span>
                 </div>
                 <div class="device-info-item">
-                    <span class="device-info-label">Polls</span>
-                    <span class="device-info-value">{dev['polls_success']}/{dev['polls_total']}</span>
+                    <span class="device-info-label">Letzter Scan</span>
+                    <span class="device-info-value">{time.strftime('%H:%M:%S', time.localtime(dev.get('last_seen', 0)))}</span>
                 </div>
             </div>
             <div style="margin-top: 0.75rem; display: flex; gap: 0.5rem;">
                 <button class="btn btn-primary btn-sm" onclick="connectDevice('{dev['device_id']}')">▶️ Verbinden</button>
-                <button class="btn btn-secondary btn-sm" onclick="disconnectDevice('{dev['device_id']}')">⏹️ Trennen</button>
+                <button class="btn btn-secondary btn-sm" onclick="testDevice('{dev['device_id']}')">🔍 Testen</button>
+                <button class="btn btn-secondary btn-sm" onclick="readVariables('{dev['device_id']}')">📖 Variablen</button>
             </div>
         </div>
         """
     
     if not devices_html:
-        devices_html = '<p style="color: var(--text-muted);">Keine Geräte konfiguriert</p>'
+        devices_html = """
+        <div class="empty-project" style="padding: 2rem; text-align: center;">
+            <div style="font-size: 3rem; margin-bottom: 1rem;">🔍</div>
+            <h3>Keine PLCs gefunden</h3>
+            <p style="color: var(--text-muted); margin-bottom: 1rem;">
+                Es werden nur diese Gerätetypen angezeigt:<br>
+                <strong>🟡 LOGO! | 🔷 S7 (Siemens) | 🔌 Modbus | 🔗 OPC-UA</strong>
+            </p>
+            <button class="btn btn-primary" onclick="scanNetwork()">🔍 Netzwerk scannen</button>
+        </div>
+        """
+    
+    # Supported types info
+    supported_html = ""
+    for proto, info in SUPPORTED_PLC_TYPES.items():
+        supported_html += f'<span style="margin-right: 1rem;">{info["icon"]} {info["name"]} (Port {", ".join(map(str, info["ports"]))})</span>'
     
     # Watch table rows
     variables = diag.watch_table.get_all()
@@ -680,6 +718,16 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
     
     # Get network info
     subnet = get_local_network()
+    
+    # Count only PLC devices
+    all_devices = diag.get_all_devices()
+    plc_devices_count = sum(1 for d in all_devices if d.get("protocol") in SUPPORTED_PLC_TYPES)
+    online_plc_count = sum(1 for d in all_devices if d.get("protocol") in SUPPORTED_PLC_TYPES and d.get("state") == "online")
+    
+    # Supported types HTML
+    supported_html = ""
+    for proto, info in SUPPORTED_PLC_TYPES.items():
+        supported_html += f'<span style="margin-right: 1rem;">{info["icon"]} {info["name"]} (Port {", ".join(map(str, info["ports"]))})</span>'
     
     return f"""<!DOCTYPE html>
 <html lang="de">
@@ -737,12 +785,33 @@ def get_online_diag_html(diag: OnlineDiagnostics) -> str:
                 </div>
             </div>
             
+            <!-- Supported PLC Types Info -->
+            <div class="card" style="margin-bottom: 1.5rem; background: var(--bg-tertiary);">
+                <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                    <span style="font-size: 1.25rem;">🎯</span>
+                    <strong>Nur diese PLC-Typen werden angezeigt:</strong>
+                    <span style="flex: 1;">{supported_html}</span>
+                </div>
+            </div>
+            
+            <!-- Supported PLC Types Info -->
+            <div class="card" style="margin-bottom: 1.5rem; background: var(--bg-tertiary);">
+                <div style="display: flex; align-items: center; gap: 1rem; flex-wrap: wrap;">
+                    <span style="font-size: 1.25rem;">🎯</span>
+                    <strong>Nur diese PLC-Typen werden angezeigt:</strong>
+                    <span style="flex: 1;">{supported_html}</span>
+                    <span style="color: var(--text-muted); font-size: 0.875rem;">
+                        Auto-Scan alle {_scan_interval}s
+                    </span>
+                </div>
+            </div>
+            
             <!-- Summary Stats -->
             <div class="stats-grid" style="margin-bottom: 1.5rem;">
                 <div class="stat-card">
-                    <div class="stat-icon">🔌</div>
-                    <div class="stat-value">{summary['devices']['online']}/{summary['devices']['total']}</div>
-                    <div class="stat-label">Geräte Online</div>
+                    <div class="stat-icon">🔷</div>
+                    <div class="stat-value">{online_plc_count}/{plc_devices_count}</div>
+                    <div class="stat-label">PLCs Online</div>
                 </div>
                 <div class="stat-card">
                     <div class="stat-icon">🏷️</div>
@@ -1231,14 +1300,19 @@ def get_arp_table() -> dict:
     return arp_entries
 
 
-def scan_network_arp(subnet: str = None) -> list[dict]:
-    """Scan network using ARP table (faster, no ping needed)."""
+def scan_network_arp(subnet: str = None, only_plc: bool = True) -> list[dict]:
+    """Scan network using ARP table - only supported PLC types by default.
+    
+    Args:
+        subnet: Subnet to scan
+        only_plc: If True, only return LOGO!, S7, Modbus, OPC-UA devices.
+    """
     import ipaddress
     
     if subnet is None:
         subnet = get_local_network()
     
-    log.info(f"Scanning network via ARP: {subnet}")
+    log.info(f"Scanning network via ARP: {subnet} (only_plc={only_plc})")
     
     # Get ARP table
     arp_table = get_arp_table()
@@ -1256,12 +1330,19 @@ def scan_network_arp(subnet: str = None) -> list[dict]:
     # Add devices from ARP table that are in our subnet
     for ip, info in arp_table.items():
         if ip in subnet_ips or subnet is None:
+            # Check for PLC protocols (only supported types)
+            plc_info = identify_device(ip, only_supported=only_plc)
+            
+            # Skip if only_plc and not a supported PLC
+            if only_plc and not plc_info:
+                continue
+            
             device_info = {
                 "ip": ip,
                 "online": True,
                 "hostname": None,
                 "mac": info.get("mac"),
-                "plc": None,
+                "plc": plc_info,
                 "from_arp": True,
             }
             
@@ -1272,46 +1353,62 @@ def scan_network_arp(subnet: str = None) -> list[dict]:
             except Exception:
                 pass
             
-            # Check for PLC protocols
-            plc_info = identify_device(ip)
             if plc_info:
-                device_info["plc"] = plc_info
                 device_info["device_type"] = plc_info["name"]
                 device_info["protocol"] = plc_info["protocol"]
                 device_info["port"] = plc_info["port"]
+                device_info["icon"] = plc_info.get("icon", "📦")
             else:
                 device_info["device_type"] = "Host (ARP)"
                 device_info["protocol"] = "unknown"
                 device_info["port"] = None
+                device_info["icon"] = "💻"
             
             devices.append(device_info)
     
-    # If ARP table is empty or small, also do a quick TCP scan of common ports
-    if len(devices) < 5:
-        log.info("ARP table small, doing TCP port scan...")
-        tcp_devices = scan_network_tcp(subnet)
+    # If ARP table is empty or no PLCs found, do TCP scan for PLC ports
+    plc_devices = [d for d in devices if d.get("plc")]
+    if len(plc_devices) == 0 or len(devices) < 5:
+        log.info("No PLCs in ARP or small table, doing TCP port scan for PLCs...")
+        tcp_devices = scan_network_tcp(subnet, only_plc=only_plc)
         # Merge results
         existing_ips = {d["ip"] for d in devices}
         for d in tcp_devices:
             if d["ip"] not in existing_ips:
                 devices.append(d)
     
-    log.info(f"Found {len(devices)} devices via ARP/TCP scan")
+    plc_count = sum(1 for d in devices if d.get("plc"))
+    log.info(f"Found {len(devices)} devices ({plc_count} PLCs) via ARP/TCP scan")
     return devices
 
 
-def scan_network_tcp(subnet: str = None) -> list[dict]:
-    """Scan network using TCP port scan (no ping needed)."""
+def scan_network_tcp(subnet: str = None, only_plc: bool = True) -> list[dict]:
+    """Scan network using TCP port scan - only supported PLC types by default.
+    
+    Args:
+        subnet: Subnet to scan
+        only_plc: If True, only return LOGO!, S7, Modbus, OPC-UA devices.
+    """
     import ipaddress
     import concurrent.futures
     
     if subnet is None:
         subnet = get_local_network()
     
-    log.info(f"TCP scanning network: {subnet}")
+    log.info(f"TCP scanning network: {subnet} (only_plc={only_plc})")
     
-    # Common ports to check
-    common_ports = [22, 80, 443, 102, 502, 4840, 510, 5020, 8080, 8088, 8089, 8090]
+    # PLC ports to check (only supported types)
+    plc_ports = []
+    for proto, info in SUPPORTED_PLC_TYPES.items():
+        for port in info["ports"]:
+            plc_ports.append((port, proto, info["name"], info["icon"]))
+    
+    # Also check common ports if not only_plc
+    common_ports = []
+    if not only_plc:
+        common_ports = [22, 80, 443, 8080, 8088, 8089, 8090]
+    
+    all_ports = plc_ports + [(p, "other", "Other", "💻") for p in common_ports]
     
     try:
         network = ipaddress.ip_network(subnet, strict=False)
@@ -1324,9 +1421,22 @@ def scan_network_tcp(subnet: str = None) -> list[dict]:
     
     def scan_ip_tcp(ip: str) -> Optional[dict]:
         open_ports = []
-        for port in common_ports:
+        plc_found = None
+        
+        for port, proto, name, icon in all_ports:
             if check_port(ip, port, timeout=0.2):
                 open_ports.append(port)
+                if proto != "other" and plc_found is None:
+                    plc_found = {
+                        "port": port,
+                        "protocol": proto,
+                        "name": name,
+                        "icon": icon,
+                    }
+        
+        # Skip if only_plc and no PLC found
+        if only_plc and not plc_found:
+            return None
         
         if open_ports:
             device_info = {
@@ -1335,7 +1445,7 @@ def scan_network_tcp(subnet: str = None) -> list[dict]:
                 "hostname": None,
                 "mac": None,
                 "open_ports": open_ports,
-                "plc": None,
+                "plc": plc_found,
                 "from_tcp": True,
             }
             
@@ -1346,17 +1456,16 @@ def scan_network_tcp(subnet: str = None) -> list[dict]:
             except Exception:
                 pass
             
-            # Check for PLC
-            plc_info = identify_device(ip)
-            if plc_info:
-                device_info["plc"] = plc_info
-                device_info["device_type"] = plc_info["name"]
-                device_info["protocol"] = plc_info["protocol"]
-                device_info["port"] = plc_info["port"]
+            if plc_found:
+                device_info["device_type"] = plc_found["name"]
+                device_info["protocol"] = plc_found["protocol"]
+                device_info["port"] = plc_found["port"]
+                device_info["icon"] = plc_found["icon"]
             else:
                 device_info["device_type"] = f"Host (Ports: {', '.join(map(str, open_ports[:3]))})"
                 device_info["protocol"] = "tcp"
                 device_info["port"] = open_ports[0] if open_ports else None
+                device_info["icon"] = "💻"
             
             return device_info
         return None
@@ -1366,7 +1475,8 @@ def scan_network_tcp(subnet: str = None) -> list[dict]:
         results = list(executor.map(scan_ip_tcp, ips))
     
     devices = [d for d in results if d is not None]
-    log.info(f"TCP scan found {len(devices)} devices")
+    plc_count = sum(1 for d in devices if d.get("plc"))
+    log.info(f"TCP scan found {len(devices)} devices ({plc_count} PLCs)")
     return devices
 
 
@@ -1383,43 +1493,79 @@ def check_port(ip: str, port: int, timeout: float = 0.5) -> bool:
         return False
 
 
-def identify_device(ip: str) -> Optional[dict]:
-    """Identify what kind of device is at this IP by checking common PLC ports."""
-    # Common PLC ports
-    plc_ports = {
-        102: ("s7", "S7 (Siemens)"),
-        510: ("logo", "LOGO! (Modbus)"),
-        502: ("modbus", "Modbus TCP"),
-        4840: ("opcua", "OPC-UA"),
-        44818: ("ethernetip", "EtherNet/IP"),
-        5020: ("sim", "PLC Simulator"),
-    }
+# Only these device types are shown in Online Diagnostics
+SUPPORTED_PLC_TYPES = {
+    "logo": {"name": "LOGO!", "icon": "🟡", "ports": [510, 102], "priority": 1},
+    "s7": {"name": "S7 (Siemens)", "icon": "🔷", "ports": [102], "priority": 2},
+    "modbus": {"name": "Modbus TCP", "icon": "🔌", "ports": [502], "priority": 3},
+    "opcua": {"name": "OPC-UA", "icon": "🔗", "ports": [4840], "priority": 4},
+}
+
+
+def identify_device(ip: str, only_supported: bool = True) -> Optional[dict]:
+    """Identify what kind of PLC device is at this IP.
     
+    Args:
+        ip: IP address to check
+        only_supported: If True, only return LOGO!, S7, Modbus, OPC-UA devices.
+                       If False, also return other industrial devices.
+    """
     found = []
-    for port, (protocol, name) in plc_ports.items():
-        if check_port(ip, port, timeout=0.3):
-            found.append({"port": port, "protocol": protocol, "name": name})
+    
+    # Check supported PLC types first
+    for proto, info in SUPPORTED_PLC_TYPES.items():
+        for port in info["ports"]:
+            if check_port(ip, port, timeout=0.3):
+                found.append({
+                    "port": port,
+                    "protocol": proto,
+                    "name": info["name"],
+                    "icon": info["icon"],
+                    "priority": info["priority"],
+                })
+    
+    # If not only_supported, also check other industrial protocols
+    if not only_supported:
+        other_ports = {
+            44818: ("ethernetip", "EtherNet/IP", "🟠", 5),
+            2404: ("iec104", "IEC 60870-5-104", "⚡", 6),
+            20000: ("dnp3", "DNP3", "🔌", 7),
+            5020: ("sim", "PLC Simulator", "🎮", 8),
+        }
+        for port, (proto, name, icon, priority) in other_ports.items():
+            if check_port(ip, port, timeout=0.3):
+                found.append({
+                    "port": port,
+                    "protocol": proto,
+                    "name": name,
+                    "icon": icon,
+                    "priority": priority,
+                })
     
     if found:
-        # Return the first found (or most likely PLC port)
-        priority = ["s7", "logo", "modbus", "opcua", "ethernetip", "sim"]
-        for proto in priority:
-            for f in found:
-                if f["protocol"] == proto:
-                    return f
+        # Sort by priority (LOGO! first, then S7, etc.)
+        found.sort(key=lambda x: x["priority"])
         return found[0]
     
     return None
 
 
-def scan_network_for_devices(subnet: str = None, use_nmap: bool = False, method: str = "auto") -> list[dict]:
-    """Scan network for active devices and PLCs.
+def is_supported_plc(device: dict) -> bool:
+    """Check if a device is a supported PLC type (LOGO!, S7, Modbus, OPC-UA)."""
+    if not device:
+        return False
+    protocol = device.get("protocol", "")
+    return protocol in SUPPORTED_PLC_TYPES
+
+
+def scan_network_for_devices(subnet: str = None, use_nmap: bool = False, method: str = "auto", only_plc: bool = True) -> list[dict]:
+    """Scan network for PLC devices (LOGO!, S7, Modbus, OPC-UA).
     
     Args:
         subnet: Subnet to scan (e.g., '192.168.1.0/24'). If None, auto-detect.
         use_nmap: Use nmap for more detailed scanning (if installed).
         method: Scan method - 'auto', 'arp', 'tcp', 'ping', or 'nmap'.
-                'auto' tries ARP first, then TCP scan.
+        only_plc: If True (default), only return LOGO!, S7, Modbus, OPC-UA devices.
     """
     import ipaddress
     import concurrent.futures
@@ -1427,22 +1573,22 @@ def scan_network_for_devices(subnet: str = None, use_nmap: bool = False, method:
     if subnet is None:
         subnet = get_local_network()
     
-    log.info(f"Scanning network: {subnet} (method: {method})")
+    log.info(f"Scanning network: {subnet} (method: {method}, only_plc: {only_plc})")
     
     devices = []
     
     if method == "arp":
-        return scan_network_arp(subnet)
+        return scan_network_arp(subnet, only_plc=only_plc)
     elif method == "tcp":
-        return scan_network_tcp(subnet)
+        return scan_network_tcp(subnet, only_plc=only_plc)
     elif method == "nmap" and use_nmap:
         return scan_network_nmap(subnet)
     
-    # Auto method: Try ARP first (fast), then TCP scan for missed devices
-    arp_devices = scan_network_arp(subnet)
+    # Auto method: Try ARP first (fast), then TCP scan for PLCs
+    arp_devices = scan_network_arp(subnet, only_plc=only_plc)
     devices.extend(arp_devices)
     
-    # Also do ping scan for devices not in ARP
+    # Also do ping scan for PLC devices not in ARP
     try:
         network = ipaddress.ip_network(subnet, strict=False)
         ips = [str(ip) for ip in network.hosts()]
@@ -1455,12 +1601,19 @@ def scan_network_for_devices(subnet: str = None, use_nmap: bool = False, method:
             if ip in existing_ips:
                 return None
             if ping_host(ip, timeout=0.3):
+                # Check for PLC (only supported types)
+                plc_info = identify_device(ip, only_supported=only_plc)
+                
+                # Skip if only_plc and not a supported PLC
+                if only_plc and not plc_info:
+                    return None
+                
                 device_info = {
                     "ip": ip,
                     "online": True,
                     "hostname": None,
                     "mac": None,
-                    "plc": None,
+                    "plc": plc_info,
                     "from_ping": True,
                 }
                 try:
@@ -1469,16 +1622,16 @@ def scan_network_for_devices(subnet: str = None, use_nmap: bool = False, method:
                 except Exception:
                     pass
                 
-                plc_info = identify_device(ip)
                 if plc_info:
-                    device_info["plc"] = plc_info
                     device_info["device_type"] = plc_info["name"]
                     device_info["protocol"] = plc_info["protocol"]
                     device_info["port"] = plc_info["port"]
+                    device_info["icon"] = plc_info.get("icon", "📦")
                 else:
                     device_info["device_type"] = "Host (Ping)"
                     device_info["protocol"] = "icmp"
                     device_info["port"] = None
+                    device_info["icon"] = "💻"
                 
                 return device_info
             return None
@@ -1490,7 +1643,8 @@ def scan_network_for_devices(subnet: str = None, use_nmap: bool = False, method:
     except Exception as e:
         log.error(f"Ping scan error: {e}")
     
-    log.info(f"Found {len(devices)} devices total, {sum(1 for d in devices if d.get('plc'))} PLCs")
+    plc_count = sum(1 for d in devices if d.get("plc"))
+    log.info(f"Found {len(devices)} devices total, {plc_count} PLCs")
     return devices
 
 
@@ -1549,8 +1703,16 @@ def scan_network_nmap(subnet: str = None) -> list[dict]:
     return devices
 
 
-def scan_and_update_devices(diag: OnlineDiagnostics):
-    """Scan network and update device list in diagnostics."""
+def scan_and_update_devices(diag: OnlineDiagnostics, only_plc: bool = True):
+    """Scan network and update device list in diagnostics.
+    
+    Connected devices remain in the list even if they go offline.
+    New devices are added automatically.
+    
+    Args:
+        diag: OnlineDiagnostics instance
+        only_plc: If True, only scan for LOGO!, S7, Modbus, OPC-UA devices.
+    """
     global _last_scan
     
     # Rate limit scans
@@ -1560,19 +1722,23 @@ def scan_and_update_devices(diag: OnlineDiagnostics):
     _last_scan = time.time()
     
     subnet = get_local_network()
-    devices = scan_network_for_devices(subnet)
+    log.info(f"Scanning network for PLCs: {subnet}")
     
-    # Track which devices we've seen
+    # Scan for supported PLC devices only
+    devices = scan_network_for_devices(subnet, only_plc=only_plc)
+    
+    # Track which devices we've seen in this scan
     seen_ips = set()
     
     for dev in devices:
         ip = dev["ip"]
         seen_ips.add(ip)
+        plc_info = dev.get("plc")
         
         # Create or update device status
         device_id = f"net-{ip.replace('.', '-')}"
         
-        # Check if device already exists
+        # Check if device already exists (by IP)
         existing = None
         for d in diag.devices.values():
             if d.host == ip:
@@ -1580,54 +1746,70 @@ def scan_and_update_devices(diag: OnlineDiagnostics):
                 break
         
         if existing:
-            # Update existing device
+            # Update existing device - KEEP IT (don't remove!)
             existing.last_seen = time.time()
-            if dev.get("plc"):
-                existing.state = ConnectionState.ONLINE
-                existing.protocol = dev["protocol"]
-                existing.port = dev.get("port", existing.port)
-            else:
-                existing.state = ConnectionState.ONLINE
+            existing.state = ConnectionState.ONLINE
+            
+            if plc_info:
+                existing.device_name = plc_info["name"]
+                existing.protocol = plc_info["protocol"]
+                existing.port = plc_info["port"]
+                existing.response_time_ms = 1.0  # Simulated
+                existing.error_count = 0
+                existing.last_error = ""
+            
+            log.debug(f"Updated existing device: {ip}")
         else:
-            # Add new device
-            is_plc = dev.get("plc") is not None
-            diag.add_device(DeviceStatus(
-                device_id=device_id,
-                device_name=dev.get("device_type", f"Host {ip}"),
-                host=ip,
-                port=dev.get("port", 0) or 0,
-                protocol=dev.get("protocol", "unknown"),
-                state=ConnectionState.ONLINE,
-                connected_at=time.time(),
-                last_seen=time.time(),
-                response_time_ms=0,
-            ))
+            # Add new device (only if it's a supported PLC or only_plc=False)
+            if plc_info or not only_plc:
+                diag.add_device(DeviceStatus(
+                    device_id=device_id,
+                    device_name=plc_info["name"] if plc_info else dev.get("device_type", f"Host {ip}"),
+                    host=ip,
+                    port=plc_info["port"] if plc_info else (dev.get("port", 0) or 0),
+                    protocol=plc_info["protocol"] if plc_info else dev.get("protocol", "unknown"),
+                    state=ConnectionState.ONLINE,
+                    connected_at=time.time(),
+                    last_seen=time.time(),
+                    response_time_ms=1.0,
+                ))
+                log.info(f"Added new device: {ip} ({plc_info['name'] if plc_info else 'Host'})")
     
-    # Mark devices as offline if not seen
+    # Mark devices as offline if not seen in this scan
+    # BUT KEEP THEM IN THE LIST (don't delete!)
     for d in list(diag.devices.values()):
         if d.host not in seen_ips and d.device_id.startswith("net-"):
-            d.state = ConnectionState.OFFLINE
-            d.last_seen = time.time()
+            if d.state != ConnectionState.OFFLINE:
+                d.state = ConnectionState.OFFLINE
+                log.info(f"Device offline: {d.host} ({d.device_name})")
+    
+    plc_count = sum(1 for d in diag.devices.values() if d.device_id.startswith("net-"))
+    online_count = sum(1 for d in diag.devices.values() if d.state == ConnectionState.ONLINE)
+    log.info(f"Scan complete: {plc_count} PLCs total, {online_count} online")
 
 
 def get_diagnostics() -> OnlineDiagnostics:
-    """Get or create the global diagnostics instance."""
+    """Get or create the global diagnostics instance.
+    
+    Only scans for supported PLC types: LOGO!, S7, Modbus, OPC-UA.
+    Devices remain in list even when offline.
+    """
     global _diag
     if _diag is None:
         _diag = OnlineDiagnostics()
         
-        # Initial network scan
-        scan_and_update_devices(_diag)
+        # Initial network scan (only PLCs)
+        scan_and_update_devices(_diag, only_plc=True)
         
         # Start background monitoring and periodic rescans
         _diag.start_monitoring(1.0)
         
-        # Start periodic network rescan thread
+        # Start periodic network rescan thread (every 30 seconds)
         def rescan_loop():
             while True:
                 time.sleep(_scan_interval)
                 try:
-                    scan_and_update_devices(_diag)
+                    scan_and_update_devices(_diag, only_plc=True)
                 except Exception as e:
                     log.error(f"Rescan error: {e}")
         
@@ -1715,20 +1897,27 @@ def handle_online_api(path: str, method: str, body: dict, diag: OnlineDiagnostic
         global _last_scan
         _last_scan = 0  # Force rescan
         subnet = body.get("subnet") if body else None
+        method = body.get("method", "auto") if body else "auto"
+        only_plc = body.get("only_plc", True) if body else True  # Default: only PLCs
         
-        if subnet:
-            devices = scan_network_for_devices(subnet)
-        else:
-            devices = scan_network_for_devices(get_local_network())
+        devices = scan_network_for_devices(
+            subnet,
+            method=method,
+            only_plc=only_plc
+        )
         
         # Update diagnostics
-        scan_and_update_devices(diag)
+        scan_and_update_devices(diag, only_plc=only_plc)
+        
+        plcs = [d for d in devices if d.get("plc")]
         
         return 200, {
             "success": True,
             "devices_found": len(devices),
             "devices": devices,
-            "plcs_found": sum(1 for d in devices if d.get("plc")),
+            "plcs_found": len(plcs),
+            "supported_types": list(SUPPORTED_PLC_TYPES.keys()),
+            "message": f"Gefunden: {len(plcs)} PLCs ({', '.join(set(d['plc']['name'] for d in plcs))})" if plcs else "Keine PLCs gefunden",
         }
     
     # GET /api/online/devices - Get devices (with network info)

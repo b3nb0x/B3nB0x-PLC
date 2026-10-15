@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        13%{?dist}
+Release:        14%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -233,6 +233,23 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Thu Oct 15 2026 b3n-secu <secu@blitz-one.de> - 1.0.0-14
+- Online Diagnose: Only shows supported PLC types
+- Supported: LOGO! (🟡), S7 Siemens (🔷), Modbus (🔌), OPC-UA (🔗)
+- All other devices (PCs, routers, etc.) are hidden
+- SUPPORTED_PLC_TYPES configuration with icons and ports
+- Devices remain in list when offline (marked OFFLINE, not deleted)
+- New devices added automatically on scan
+- Cyclic network scan every 30 seconds (background thread)
+- Auto-scan on first page load
+- Web UI shows supported types info banner
+- Web UI shows PLC count (online/total) instead of all devices
+- Device cards show: IP, Port, Protocol, Last scan time
+- Color-coded borders (green=online, gray=offline)
+- New buttons: Test device, Read variables
+- API: only_plc parameter (default: true)
+- API: Returns supported_types list
+
 * Thu Oct 15 2026 b3n-secu <secu@blitz-one.de> - 1.0.0-13
 - Enhanced network scanning: Multiple methods (ARP, TCP, Ping, nmap)
 - New: get_arp_table() - reads system ARP table (fast, no ping needed)
