@@ -5,7 +5,7 @@
 
 Name:           plcbridge
 Version:        1.0.0
-Release:        8%{?dist}
+Release:        10%{?dist}
 Summary:        Open S7/Modbus-to-MQTT bridge with Home Assistant and Node-RED integration
 License:        MIT
 URL:            https://github.com/b3n-secu/plcbridge
@@ -221,6 +221,33 @@ systemctl daemon-reload >/dev/null 2>&1 || true
 %{_datadir}/hass-custom-components/plcbridge/*
 
 %changelog
+* Thu Oct 15 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-10
+- MAJOR: Standalone Web Dashboard mode
+- Web Dashboard now runs standalone (no module conflicts)
+- Added run_web_ui_standalone() function
+- CLI: plcbridge web runs standalone by default
+- CLI: plcbridge web --with-modules starts all modules
+- Systemd service uses standalone mode
+- Other modules (REST API, HMI, Engineering) run separately
+- Reverse proxy forwards to separate services
+- Fixed: No more port conflicts on startup
+- Fixed: No more double Web Dashboard instances
+
+* Thu Oct 15 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-9
+- MAJOR: Web Dashboard is now BASE MODULE (always running like core)
+- Added reverse proxy - ALL UIs accessible via single port 8090:
+  * /hmi          -> HMI Dashboard (was port 8088)
+  * /engineering  -> Engineering Editor (was port 8080)
+  * /api/rest/*   -> REST API (was port 8089)
+  * /simulator-web -> Simulator Webserver (was port 8080)
+- Removed confusing port numbers from module cards
+- All links are now relative paths (no localhost/IP issues)
+- Navigation simplified - everything in one place
+- Removed JavaScript URL rewriting (no longer needed)
+- Module URLs now show access path (e.g., /hmi) not port
+- Only ONE port to remember: 8090!
+- Tested: All proxy routes working correctly
+
 * Wed Oct 14 2026 b3n-secu <65652306+b3n-secu@users.noreply.github.com> - 1.0.0-8
 - Fixed: HMI server argument error (--host not supported)
 - Fixed: HMI fallback page links (localhost → dynamic IP)
