@@ -79,7 +79,8 @@ class TestEndToEnd(unittest.TestCase):
             asyncio.set_event_loop(loop)
             loop.run_until_complete(run())
 
-        threading.Thread(target=runner, daemon=True).start()
+        server_thread = threading.Thread(target=runner, daemon=True)
+        server_thread.start()
         for _ in range(50):
             if "srv" in server_holder:
                 break
@@ -110,8 +111,10 @@ class TestEndToEnd(unittest.TestCase):
                 async def _shutdown():
                     await srv.shutdown()
 
-                asyncio.run_coroutine_threadsafe(_shutdown(), loop)
-                loop.call_soon_threadsafe(loop.stop)
+                # shutdown() ends serve_forever(), so run_until_complete returns on its own
+                asyncio.run_coroutine_threadsafe(_shutdown(), loop).result(timeout=5)
+            server_thread.join(timeout=5)
+            loop.close()
 
         stub = StubMQTT.instances[0]
         topics = [t for t, _, _ in stub.published]
