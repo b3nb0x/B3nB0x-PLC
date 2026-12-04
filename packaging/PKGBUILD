@@ -1,10 +1,10 @@
-# Maintainer: PLC-Bridge Project <dev@plcbridge.local>
-pkgname=plcbridge
-pkgver=0.1.0
+# Maintainer: B3nB0x-PLC Project <dev@b3nb0x-plc.local>
+pkgname=b3nb0x-plc
+pkgver=2.0.0
 pkgrel=1
 pkgdesc="Open S7/Modbus-to-MQTT bridge with Home Assistant & Node-RED integration (Siemens TIA/Step7 alternative)"
 arch=(any)
-url="https://github.com/plcbridge/plcbridge"
+url="https://github.com/b3nb0x/B3nB0x-PLC"
 license=(MIT)
 depends=(python python-yaml python-paho-mqtt python-pymodbus)
 makedepends=()
@@ -13,14 +13,14 @@ sha256sums=(SKIP)
 
 package() {
   cd "$pkgname-$pkgver"
-  install -Dm755 src/core/plcbridge/cli.py "$pkgdir/usr/lib/plcbridge/plcbridge/cli.py"
-  cp -r src/core/plcbridge/*.py "$pkgdir/usr/lib/plcbridge/plcbridge/"
-  install -Dm644 packaging/plcbridge.service \
-    "$pkgdir/usr/lib/systemd/system/plcbridge.service"
-  install -Dm644 packaging/plcbridge.example.yaml \
-    "$pkgdir/etc/plcbridge/plcbridge.yaml.example"
-  install -d "$pkgdir/usr/share/node-red/plcbridge"
-  cp src/nodered/package.json "$pkgdir/usr/share/node-red/plcbridge/"
-  install -d "$pkgdir/usr/share/hass-custom-components/plcbridge"
-  cp -r custom_components/plcbridge/. "$pkgdir/usr/share/hass-custom-components/plcbridge/"
+  install -Dm755 src/core/b3nb0x_plc/cli.py "$pkgdir/usr/lib/b3nb0x-plc/b3nb0x_plc/cli.py"
+  cp -r src/core/b3nb0x_plc/*.py "$pkgdir/usr/lib/b3nb0x-plc/b3nb0x_plc/"
+  install -Dm644 packaging/b3nb0x-plc.service \
+    "$pkgdir/usr/lib/systemd/system/b3nb0x-plc.service"
+  install -Dm644 packaging/b3nb0x-plc.example.yaml \
+    "$pkgdir/etc/b3nb0x-plc/b3nb0x-plc.yaml.example"
+  install -d "$pkgdir/usr/share/node-red/b3nb0x-plc"
+  cp src/nodered/package.json "$pkgdir/usr/share/node-red/b3nb0x-plc/"
+  install -d "$pkgdir/usr/share/hass-custom-components/b3nb0x_plc"
+  cp -r custom_components/b3nb0x_plc/. "$pkgdir/usr/share/hass-custom-components/b3nb0x_plc/"
 }

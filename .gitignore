@@ -22,3 +22,9 @@ Thumbs.db
 
 # Logs
 *.log
+
+# Build output (binaries belong in GitHub releases, not in git)
+dist/*.rpm
+dist/*.deb
+dist/*.pkg.tar.zst
+node_modules/

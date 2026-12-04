@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-from plcbridge.modules import (
+from b3nb0x_plc.modules import (
     ModuleManager,
     Module,
     ModuleInfo,

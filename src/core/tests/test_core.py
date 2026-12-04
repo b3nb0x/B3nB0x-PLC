@@ -1,12 +1,12 @@
-"""Unit/smoke tests for plcbridge-core (no hardware needed).
+"""Unit/smoke tests for b3nb0x-plc-core (no hardware needed).
 
 Run: python -m unittest discover -s tests -v  (from src/core)
 """
 import struct
 import unittest
 
-from plcbridge.config import Config, Register
-from plcbridge.driver import _decode_bytes, _encode_value
+from b3nb0x_plc.config import Config, Register
+from b3nb0x_plc.driver import _decode_bytes, _encode_value
 
 
 class TestCodec(unittest.TestCase):
@@ -36,7 +36,7 @@ class TestConfig(unittest.TestCase):
     def test_example_yaml_loads(self):
         import os
         path = os.path.join(os.path.dirname(__file__), "..", "..", "..",
-                            "packaging", "plcbridge.example.yaml")
+                            "packaging", "b3nb0x-plc.example.yaml")
         cfg = Config.load(path)
         self.assertEqual(len(cfg.devices), 3)
         logo = cfg.devices[0]
@@ -44,7 +44,7 @@ class TestConfig(unittest.TestCase):
         self.assertEqual(logo.poll_ms, 500)
         s7 = cfg.devices[1]
         self.assertEqual(s7.registers[0].db, 1)
-        self.assertEqual(cfg.base_topic, "plcbridge")
+        self.assertEqual(cfg.base_topic, "b3nb0x_plc")
 
 
 if __name__ == "__main__":

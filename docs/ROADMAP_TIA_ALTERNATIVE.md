@@ -1,14 +1,14 @@
-# PLC-Bridge als Open-Source Alternative zu TIA Portal / S7-PLCSIM
+# B3nB0x-PLC als Open-Source Alternative zu TIA Portal / S7-PLCSIM
 
 ## Vision
 
-PLC-Bridge soll eine **vollwertige Open-Source Alternative** zu Siemens TIA Portal
+B3nB0x-PLC soll eine **vollwertige Open-Source Alternative** zu Siemens TIA Portal
 und S7-PLCSIM werden - für die Open-Source-Welt und alle, die keine teuren
 Siemens Lizenzen kaufen wollen.
 
 ## Analyse: Was kann TIA Portal?
 
-| Feature | TIA Portal | PLC-Bridge Status | Priorität |
+| Feature | TIA Portal | B3nB0x-PLC Status | Priorität |
 |---------|-----------|-------------------|-----------|
 | **Projektverwaltung** | Projektbaum, Versionierung, Bibliotheken | ❌ Nicht vorhanden | 🔴 Hoch |
 | **Hardware-Konfiguration** | Grafischer Geräte-Katalog, Drag&Drop | ❌ Nicht vorhanden | 🔴 Hoch |
@@ -25,7 +25,7 @@ Siemens Lizenzen kaufen wollen.
 
 ## Analyse: Was kann S7-PLCSIM?
 
-| Feature | S7-PLCSIM | PLC-Bridge Status | Priorität |
+| Feature | S7-PLCSIM | B3nB0x-PLC Status | Priorität |
 |---------|-----------|-------------------|-----------|
 | **Virtuelle S7-1200/1500** | Vollständige SPS-Simulation | ⚠️ Basic Simulator | 🟡 Mittel |
 | **Virtuelle LOGO!** | LOGO! Simulation | ⚠️ LOGO! VM Emulator | 🟡 Mittel |
@@ -39,7 +39,7 @@ Siemens Lizenzen kaufen wollen.
 
 ## REA (Reverse Engineer Anything) - Nutzung
 
-REA kann für PLC-Bridge in folgenden Bereichen eingesetzt werden:
+REA kann für B3nB0x-PLC in folgenden Bereichen eingesetzt werden:
 
 ### 1. Protokoll-Analyse
 ```bash
@@ -71,9 +71,9 @@ rea analyze source asyncua/
 rea analyze firmware s7-1500_firmware.bin
 ```
 
-### 4. PLC-Bridge mit REA verbinden (MCP)
+### 4. B3nB0x-PLC mit REA verbinden (MCP)
 
-PLC-Bridge könnte REA als MCP Server nutzen für:
+B3nB0x-PLC könnte REA als MCP Server nutzen für:
 - Erweiterte Netzwerk-Analyse
 - Protokoll-Dokumentation generieren
 - Automatische Geräte-Erkennung verbessern
@@ -215,7 +215,7 @@ PLC-Bridge könnte REA als MCP Server nutzen für:
 | OpenPLC | https://github.com/thiagoralves/OpenPLC | SPS Runtime (IEC 61131-3) |
 | Beremiz | https://github.com/beremiz/beremiz | IEC 61131-3 IDE |
 | matiec | https://github.com/matiec/matiec | ST zu C Compiler |
-| PLC-Bridge | https://github.com/b3n-secu/plcbridge | Unsere Basis! |
+| B3nB0x-PLC | https://github.com/b3nb0x/B3nB0x-PLC | Unsere Basis! |
 
 ## Lizenz-Hinweis
 

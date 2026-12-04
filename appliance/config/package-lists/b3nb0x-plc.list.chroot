@@ -1,0 +1,12 @@
+# B3nB0x-PLC appliance packages
+mosquitto
+mosquitto-clients
+nodered
+python3
+python3-yaml
+python3-paho-mqtt
+python3-pymodbus
+python3-snap7
+python3-pip
+nodejs
+openssh-server-

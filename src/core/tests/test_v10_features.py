@@ -6,7 +6,7 @@ class TestSFCEditor(unittest.TestCase):
     """Test SFC Editor (Sequential Function Chart)."""
     
     def test_import(self):
-        from plcbridge.sfc_editor import (
+        from b3nb0x_plc.sfc_editor import (
             SFCProgram, SFCNetwork, SFCStep, SFCTransition, SFCAction,
             SFCElementType, ActionType, SFC_LIBRARY,
             get_sfc_editor_html, handle_sfc_api
@@ -14,7 +14,7 @@ class TestSFCEditor(unittest.TestCase):
         self.assertGreater(len(SFC_LIBRARY), 0)
     
     def test_sfc_program(self):
-        from plcbridge.sfc_editor import SFCProgram, SFCStep, SFCTransition, SFCAction, ActionType
+        from b3nb0x_plc.sfc_editor import SFCProgram, SFCStep, SFCTransition, SFCAction, ActionType
         
         prog = SFCProgram(name="Test SFC")
         net = prog.add_network()
@@ -42,7 +42,7 @@ class TestSFCEditor(unittest.TestCase):
         self.assertEqual(len(net.transitions), 1)
     
     def test_st_export(self):
-        from plcbridge.sfc_editor import SFCProgram, SFCStep, SFCTransition
+        from b3nb0x_plc.sfc_editor import SFCProgram, SFCStep, SFCTransition
         
         prog = SFCProgram(name="Export Test")
         prog.variables = {"Start": {"type": "BOOL"}, "Stop": {"type": "BOOL"}}
@@ -61,7 +61,7 @@ class TestSFCEditor(unittest.TestCase):
         self.assertIn("END_PROGRAM", st)
     
     def test_action_types(self):
-        from plcbridge.sfc_editor import ActionType
+        from b3nb0x_plc.sfc_editor import ActionType
         
         # Check all action types exist
         types = [t.value for t in ActionType]
@@ -75,7 +75,7 @@ class TestDeployment(unittest.TestCase):
     """Test Deployment System."""
     
     def test_import(self):
-        from plcbridge.deployment import (
+        from b3nb0x_plc.deployment import (
             DeploymentManager, DeploymentTarget, DeploymentJob,
             PLCMode, DeploymentStatus,
             get_deployment, handle_deployment_api
@@ -83,7 +83,7 @@ class TestDeployment(unittest.TestCase):
         self.assertIsNotNone(DeploymentManager)
     
     def test_add_target(self):
-        from plcbridge.deployment import DeploymentManager, DeploymentTarget
+        from b3nb0x_plc.deployment import DeploymentManager, DeploymentTarget
         
         dm = DeploymentManager()
         target = DeploymentTarget(
@@ -98,7 +98,7 @@ class TestDeployment(unittest.TestCase):
         self.assertIn(target.id, dm.targets)
     
     def test_connect_disconnect(self):
-        from plcbridge.deployment import DeploymentManager, DeploymentTarget
+        from b3nb0x_plc.deployment import DeploymentManager, DeploymentTarget
         
         dm = DeploymentManager()
         target = DeploymentTarget(name="Test", host="127.0.0.1")
@@ -114,7 +114,7 @@ class TestDeployment(unittest.TestCase):
         self.assertFalse(target.connected)
     
     def test_download_job(self):
-        from plcbridge.deployment import DeploymentManager, DeploymentTarget, DeploymentStatus
+        from b3nb0x_plc.deployment import DeploymentManager, DeploymentTarget, DeploymentStatus
         
         dm = DeploymentManager()
         target = DeploymentTarget(name="Test", host="127.0.0.1")
@@ -127,7 +127,7 @@ class TestDeployment(unittest.TestCase):
         # Job will complete asynchronously
     
     def test_upload_job(self):
-        from plcbridge.deployment import DeploymentManager, DeploymentTarget
+        from b3nb0x_plc.deployment import DeploymentManager, DeploymentTarget
         
         dm = DeploymentManager()
         target = DeploymentTarget(name="Test", host="127.0.0.1")
@@ -137,7 +137,7 @@ class TestDeployment(unittest.TestCase):
         self.assertEqual(job.type, "upload")
     
     def test_set_mode(self):
-        from plcbridge.deployment import DeploymentManager, DeploymentTarget, PLCMode
+        from b3nb0x_plc.deployment import DeploymentManager, DeploymentTarget, PLCMode
         
         dm = DeploymentManager()
         target = DeploymentTarget(name="Test", host="127.0.0.1")
@@ -155,7 +155,7 @@ class TestDeployment(unittest.TestCase):
         self.assertEqual(target.mode, PLCMode.STOP)
     
     def test_status(self):
-        from plcbridge.deployment import DeploymentManager, DeploymentTarget
+        from b3nb0x_plc.deployment import DeploymentManager, DeploymentTarget
         
         dm = DeploymentManager()
         dm.add_target(DeploymentTarget(name="T1", host="1.1.1.1"))

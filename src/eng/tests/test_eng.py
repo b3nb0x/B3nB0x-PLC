@@ -1,8 +1,8 @@
 """Tests for ST parser + soft runtime."""
 import unittest
 
-from plcbridge_eng.runtime import SoftRuntime
-from plcbridge_eng.st_parser import parse_st, STSyntaxError
+from b3nb0x_plc_eng.runtime import SoftRuntime
+from b3nb0x_plc_eng.st_parser import parse_st, STSyntaxError
 
 
 class TestParser(unittest.TestCase):

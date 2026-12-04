@@ -6,10 +6,10 @@ import unittest
 import urllib.request
 import urllib.error
 
-from plcbridge.rest_bridge import (
+from b3nb0x_plc.rest_bridge import (
     RestBridgeConfig,
     OPCRestBridge,
-    PLCBridgeRESTHandler,
+    B3nB0xPLCRESTHandler,
 )
 
 
@@ -63,7 +63,7 @@ class TestRestBridge(unittest.TestCase):
         status, data = self._get("/api/health")
         self.assertEqual(status, 200)
         self.assertEqual(data["status"], "ok")
-        self.assertEqual(data["service"], "plcbridge-rest-bridge")
+        self.assertEqual(data["service"], "b3nb0x-plc-rest-bridge")
 
     def test_api_docs(self):
         """Test API documentation endpoint."""
@@ -162,7 +162,7 @@ class TestOPCUAClient(unittest.TestCase):
 
     def test_import(self):
         """Test that opcua_client can be imported."""
-        from plcbridge.opcua_client import (
+        from b3nb0x_plc.opcua_client import (
             OPCUAClientDriver,
             OPCUADevice,
             OPCUANode,
@@ -175,7 +175,7 @@ class TestOPCUAClient(unittest.TestCase):
 
     def test_node_to_register(self):
         """Test OPCUANode to register conversion."""
-        from plcbridge.opcua_client import OPCUANode
+        from b3nb0x_plc.opcua_client import OPCUANode
 
         node = OPCUANode(
             name="Temperature",
@@ -190,9 +190,9 @@ class TestOPCUAClient(unittest.TestCase):
         self.assertEqual(reg["scale"], 0.1)
         self.assertTrue(reg["_opcua_node"])
 
-    def test_device_to_plcbridge(self):
-        """Test OPCUADevice to PLC-Bridge device conversion."""
-        from plcbridge.opcua_client import OPCUADevice, OPCUANode
+    def test_device_to_b3nb0x_plc(self):
+        """Test OPCUADevice to B3nB0x-PLC device conversion."""
+        from b3nb0x_plc.opcua_client import OPCUADevice, OPCUANode
 
         device = OPCUADevice(
             name="test_server",
@@ -202,7 +202,7 @@ class TestOPCUAClient(unittest.TestCase):
                 OPCUANode(name="Pressure", node_id="ns=2;i=1002", writeable=True),
             ],
         )
-        plc_device = device.to_plcbridge_device()
+        plc_device = device.to_b3nb0x_plc_device()
         self.assertEqual(plc_device["name"], "test_server")
         self.assertEqual(plc_device["type"], "opcua")
         self.assertEqual(plc_device["endpoint"], "opc.tcp://localhost:4840")
@@ -210,7 +210,7 @@ class TestOPCUAClient(unittest.TestCase):
 
     def test_create_from_config(self):
         """Test creating OPCUADevice from config dict."""
-        from plcbridge.opcua_client import create_opcua_device_from_config
+        from b3nb0x_plc.opcua_client import create_opcua_device_from_config
 
         config = {
             "name": "my_opcua",

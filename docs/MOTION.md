@@ -2,10 +2,10 @@
 
 ## Konzept
 
-Statt Siemens SimoDrive/SINAMICS-Firmware zu klonen, verbindet PLC-Bridge
+Statt Siemens SimoDrive/SINAMICS-Firmware zu klonen, verbindet B3nB0x-PLC
 offene Motion-Stacks mit der Brücke:
 
-| Siemens-Welt | PLC-Bridge-Ansatz |
+| Siemens-Welt | B3nB0x-PLC-Ansatz |
 |---|---|
 | SimoDrive 611 + SimoCom | **IgH EtherCAT-Master** + EtherCAT-fähiger Servo (z. B. LANtribe, Beckhoff AX5xxx) |
 | SINAMICS + STARTER/DriveES | EtherCAT-Servo oder LinuxCNC-Setup |
@@ -14,7 +14,7 @@ offene Motion-Stacks mit der Brücke:
 
 ## Treiber-Schnittstelle
 
-`plcbridge/motion.py` definiert:
+`b3nb0x_plc/motion.py` definiert:
 
 ```python
 class MotionDriver(ABC):
@@ -28,7 +28,7 @@ installierten Stack arbeiten sie im Monitor-Only-Modus.
 
 ## Konfiguration
 
-`/etc/plcbridge/motion/drive_axis1.yaml`:
+`/etc/b3nb0x-plc/motion/drive_axis1.yaml`:
 
 ```yaml
 ethercat:
@@ -44,7 +44,7 @@ ethercat:
 
 ## Systemeinbindung (Roadmap v0.4+)
 
-- `plcbridge-motion@<profile>.service` — systemd-Template, lädt das Profil,
+- `b3nb0x-plc-motion@<profile>.service` — systemd-Template, lädt das Profil,
   zyklischer PDO-Austausch via IgH-Master-Domäne
 - IoR-Requirement: `PREEMPT_RT`-Kernel für < 1 ms Zyklen (Debian: linux-image-rt-amd64)
 

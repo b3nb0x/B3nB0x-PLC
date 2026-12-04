@@ -1,7 +1,7 @@
 """Tests for the OPC UA module (availability logic, no server needed)."""
 import unittest
 
-from plcbridge.opcua import OPCUAServer
+from b3nb0x_plc.opcua import OPCUAServer
 
 
 class TestOPCUA(unittest.TestCase):

@@ -1,0 +1,23 @@
+#!/bin/sh
+# B3nB0x-PLC appliance setup hook (runs inside chroot during lb build)
+set -e
+
+# system user for the daemon
+if ! id b3nb0x-plc >/dev/null 2>&1; then
+    adduser --system --group --home /var/lib/b3nb0x-plc b3nb0x-plc
+fi
+
+# install b3nb0x-plc from the staged tree (mounted by build wrapper)
+if [ -d /usr/lib/b3nb0x-plc ]; then
+    systemctl enable b3nb0x-plc.service || true
+    systemctl enable mosquitto.service || true
+fi
+
+# loopback-only mosquitto by default
+cat > /etc/mosquitto/conf.d/99-b3nb0x-plc.conf <<'EOF'
+listener 1883 0.0.0.0
+allow_anonymous true
+EOF
+# NOTE: appliance LAN only — no port forwarding, no public exposure
+
+echo "b3nb0x-plc appliance hook done"

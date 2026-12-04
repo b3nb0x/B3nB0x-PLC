@@ -1,6 +1,6 @@
 <svg xmlns="http://www.w3.org/2000/svg" width="1280" height="560" viewBox="0 0 1280 560" role="img" aria-labelledby="t d">
-  <title id="t">PLC-Bridge Architektur</title>
-  <desc id="d">S7-1200/1500, LOGO! 8 und Modbus-TCP werden von plcbridged gepollt und per MQTT an Home Assistant, Node-RED und openHAB sowie per OPC UA an OPC-UA-Clients weitergegeben. Werkzeuge: Simulator, Engineering-Editor, Web-HMI, LOGO!-Sniffer.</desc>
+  <title id="t">B3nB0x-PLC Architektur</title>
+  <desc id="d">S7-1200/1500, LOGO! 8 und Modbus-TCP werden von b3nb0x-plcd gepollt und per MQTT an Home Assistant, Node-RED und openHAB sowie per OPC UA an OPC-UA-Clients weitergegeben. Werkzeuge: Simulator, Engineering-Editor, Web-HMI, LOGO!-Sniffer.</desc>
   <defs>
     <linearGradient id="bg" x1="0" y1="0" x2="1" y2="1">
       <stop offset="0" stop-color="#070b16"/>
@@ -113,7 +113,7 @@
   <rect x="490" y="140" width="300" height="200" rx="10" fill="none" stroke="#00e5ff" stroke-opacity="0.18" stroke-dasharray="3 5"/>
   <circle cx="508" cy="162" r="5" fill="#00e5ff" filter="url(#glowS)"/>
   <text x="522" y="167" font-family="JetBrains Mono, Consolas, monospace" font-size="14" letter-spacing="2" fill="#6fdcf0">DAEMON</text>
-  <text x="640" y="214" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="34" font-weight="700" fill="#ffffff" filter="url(#glowS)">plcbridged</text>
+  <text x="640" y="214" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="34" font-weight="700" fill="#ffffff" filter="url(#glowS)">b3nb<tspan fill="#ff7ae8">0</tspan>x-plcd</text>
   <g font-family="JetBrains Mono, Consolas, monospace" font-size="14" text-anchor="middle">
     <g fill="#00e5ff" fill-opacity="0.1" stroke="#00e5ff" stroke-opacity="0.7" stroke-width="1">
       <rect x="497" y="236" width="80" height="28" rx="6"/>
@@ -198,6 +198,6 @@
     </g>
   </g>
 
-  <text x="640" y="538" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="14" fill="#4f6690">github · open source · PLC-Bridge</text>
+  <text x="640" y="538" text-anchor="middle" font-family="JetBrains Mono, Consolas, monospace" font-size="14" fill="#4f6690">B3nB0x-PLC · open source · github</text>
   <rect x="0.5" y="0.5" width="1279" height="559" fill="none" stroke="#1f3156" stroke-width="1"/>
 </svg>

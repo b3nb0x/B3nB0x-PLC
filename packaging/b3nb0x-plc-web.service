@@ -1,0 +1,29 @@
+[Unit]
+Description=B3nB0x-PLC Web Dashboard
+Documentation=https://github.com/b3nb0x/B3nB0x-PLC
+After=network.target b3nb0x-plc.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=b3nb0x-plc
+Group=b3nb0x-plc
+# Standalone mode - other modules run as separate services
+# All UIs accessible via reverse proxy on port 8090
+ExecStart=/usr/bin/b3nb0x-plc-web --host 0.0.0.0 --port 8090
+Restart=always
+RestartSec=5
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/b3nb0x-plc /etc/b3nb0x-plc
+
+# Environment
+Environment=PYTHONPATH=/usr/lib/b3nb0x-plc/python
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target
