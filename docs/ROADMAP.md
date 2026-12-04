@@ -11,12 +11,12 @@
 - [x] Tests für Codec + Config-Loader + End-to-End
 
 ## v0.2 — Stabilisierung (fertig)
-- [x] **VM-Sniffer** (`plcbridge.sniff`): findet LOGO!-Adressen live, erzeugt YAML-Snippets
+- [x] **VM-Sniffer** (`b3nb0x_plc.sniff`): findet LOGO!-Adressen live, erzeugt YAML-Snippets
 - [x] **CI** (`.github/workflows/ci.yml`): Tests (Py 3.11–3.13), fpm-Paketbau, Node-Syntaxcheck
-- [x] **openHAB-Generator** (`plcbridge.openhab`): `.things`/`.items` aus Bridge-YAML
+- [x] **openHAB-Generator** (`b3nb0x_plc.openhab`): `.things`/`.items` aus Bridge-YAML
 
 ## v0.3 — Engineering (fertig als v1-Teilmenge)
-- [x] **plcbridge-eng** (`src/eng/`): ST-Tokenizer/Parser (Teilmenge IEC 61131-3:
+- [x] **b3nb0x-plc-eng** (`src/eng/`): ST-Tokenizer/Parser (Teilmenge IEC 61131-3:
       Zuweisungen, Arithmetik, Vergleiche, AND/OR/XOR/NOT, IF/ELSIF/ELSE)
 - [x] **Soft-Runtime**: Zyklaus-Interpreter mit Prozessabbild, Thread mit einstellbarem Zyklus
 - [x] **Web-Editor** (`server.py`): REST (program/start/stop/image), Live-Watch-Tabelle
@@ -24,8 +24,8 @@
 - [ ] matiec-Compiler-Backend als alternative Codeerzeugung
 
 ## v0.4 — Feldbus & Motion (fertig als Skelett)
-- [x] **OPC-UA-Server** (`plcbridge.opcua`, asyncua optional, loopback-only)
-- [x] **Motion-Skelett** (`plcbridge.motion`): `MotionDriver`-Schnittstelle, EtherCAT (IgH/pyecm) und Profinet (p-net) als Treiber, `docs/MOTION.md`
+- [x] **OPC-UA-Server** (`b3nb0x_plc.opcua`, asyncua optional, loopback-only)
+- [x] **Motion-Skelett** (`b3nb0x_plc.motion`): `MotionDriver`-Schnittstelle, EtherCAT (IgH/pyecm) und Profinet (p-net) als Treiber, `docs/MOTION.md`
 - [ ] IgH-Kernelmodul-Integration + systemd-Template-Unit
 - [ ] LinuxCNC-Bridge
 

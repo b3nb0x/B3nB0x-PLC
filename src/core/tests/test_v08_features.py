@@ -8,7 +8,7 @@ class TestLibrary(unittest.TestCase):
     """Test Library System."""
     
     def test_import(self):
-        from plcbridge.library import (
+        from b3nb0x_plc.library import (
             LibraryManager, Library, LibraryItem,
             LibraryType, LibraryCategory,
             get_library_manager, handle_library_api
@@ -16,7 +16,7 @@ class TestLibrary(unittest.TestCase):
         self.assertIsNotNone(LibraryManager)
     
     def test_library_manager(self):
-        from plcbridge.library import LibraryManager, Library, LibraryItem, LibraryType, LibraryCategory
+        from b3nb0x_plc.library import LibraryManager, Library, LibraryItem, LibraryType, LibraryCategory
         
         with tempfile.TemporaryDirectory() as tmpdir:
             lm = LibraryManager(tmpdir)
@@ -30,7 +30,7 @@ class TestLibrary(unittest.TestCase):
             self.assertGreater(len(standard), 0)
     
     def test_create_library(self):
-        from plcbridge.library import LibraryManager, Library, LibraryItem, LibraryType, LibraryCategory
+        from b3nb0x_plc.library import LibraryManager, Library, LibraryItem, LibraryType, LibraryCategory
         
         with tempfile.TemporaryDirectory() as tmpdir:
             lm = LibraryManager(tmpdir)
@@ -52,7 +52,7 @@ class TestLibrary(unittest.TestCase):
             self.assertEqual(len(lib2.items), 1)
     
     def test_search(self):
-        from plcbridge.library import LibraryManager, LibraryCategory
+        from b3nb0x_plc.library import LibraryManager, LibraryCategory
         
         with tempfile.TemporaryDirectory() as tmpdir:
             lm = LibraryManager(tmpdir)
@@ -70,11 +70,11 @@ class TestVersioning(unittest.TestCase):
     """Test Git Versioning."""
     
     def test_import(self):
-        from plcbridge.versioning import GitManager, get_git_manager, handle_git_api
+        from b3nb0x_plc.versioning import GitManager, get_git_manager, handle_git_api
         self.assertIsNotNone(GitManager)
     
     def test_git_manager(self):
-        from plcbridge.versioning import GitManager
+        from b3nb0x_plc.versioning import GitManager
         
         with tempfile.TemporaryDirectory() as tmpdir:
             gm = GitManager(tmpdir)
@@ -89,7 +89,7 @@ class TestVersioning(unittest.TestCase):
                 self.assertTrue(gm.is_initialized())
     
     def test_status_not_init(self):
-        from plcbridge.versioning import GitManager
+        from b3nb0x_plc.versioning import GitManager
         
         with tempfile.TemporaryDirectory() as tmpdir:
             gm = GitManager(tmpdir)
@@ -101,7 +101,7 @@ class TestMultiuser(unittest.TestCase):
     """Test Multiuser System."""
     
     def test_import(self):
-        from plcbridge.multiuser import (
+        from b3nb0x_plc.multiuser import (
             MultiuserServer, User, UserRole, UserStatus,
             ProjectLock, ChatMessage, ActivityEvent,
             get_multiuser_server, handle_multiuser_api
@@ -109,7 +109,7 @@ class TestMultiuser(unittest.TestCase):
         self.assertIsNotNone(MultiuserServer)
     
     def test_user_login(self):
-        from plcbridge.multiuser import MultiuserServer, UserRole, UserStatus
+        from b3nb0x_plc.multiuser import MultiuserServer, UserRole, UserStatus
         
         server = MultiuserServer()
         
@@ -128,7 +128,7 @@ class TestMultiuser(unittest.TestCase):
         self.assertEqual(user.status, UserStatus.OFFLINE)
     
     def test_locking(self):
-        from plcbridge.multiuser import MultiuserServer
+        from b3nb0x_plc.multiuser import MultiuserServer
         
         server = MultiuserServer()
         token = server.login("user1")
@@ -152,7 +152,7 @@ class TestMultiuser(unittest.TestCase):
         self.assertIsNone(server.check_lock("proj1", "file.st"))
     
     def test_chat(self):
-        from plcbridge.multiuser import MultiuserServer
+        from b3nb0x_plc.multiuser import MultiuserServer
         
         server = MultiuserServer()
         token = server.login("chatter")
@@ -167,7 +167,7 @@ class TestMultiuser(unittest.TestCase):
         self.assertEqual(len(messages), 1)
     
     def test_activity(self):
-        from plcbridge.multiuser import MultiuserServer
+        from b3nb0x_plc.multiuser import MultiuserServer
         
         server = MultiuserServer()
         token = server.login("actor")
@@ -182,7 +182,7 @@ class TestMultiuser(unittest.TestCase):
         self.assertEqual(len(activities), 1)
     
     def test_status(self):
-        from plcbridge.multiuser import MultiuserServer
+        from b3nb0x_plc.multiuser import MultiuserServer
         
         server = MultiuserServer()
         server.login("user1")

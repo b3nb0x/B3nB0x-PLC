@@ -8,8 +8,8 @@ import threading
 import time
 import unittest
 
-from plcbridge.config import Config, Device, Register
-from plcbridge import mqtt as mqtt_mod
+from b3nb0x_plc.config import Config, Device, Register
+from b3nb0x_plc import mqtt as mqtt_mod
 
 
 class StubMQTT:
@@ -87,7 +87,7 @@ class TestEndToEnd(unittest.TestCase):
         time.sleep(0.2)
 
         try:
-            cfg = Config(base_topic="plcbridge", ha_discovery=True)
+            cfg = Config(base_topic="b3nb0x_plc", ha_discovery=True)
             dev = Device(name="meter", type="modbus", host="127.0.0.1",
                          port=15020, poll_ms=100, unit_id=1)
             dev.registers = [
@@ -98,7 +98,7 @@ class TestEndToEnd(unittest.TestCase):
             ]
             cfg.devices = [dev]
 
-            from plcbridge.daemon import Daemon
+            from b3nb0x_plc.daemon import Daemon
             d = Daemon(cfg)
             d.start()
             time.sleep(1.0)
@@ -115,13 +115,13 @@ class TestEndToEnd(unittest.TestCase):
 
         stub = StubMQTT.instances[0]
         topics = [t for t, _, _ in stub.published]
-        self.assertIn("plcbridge/meter/power", topics)
-        self.assertIn("plcbridge/meter/status", topics)
+        self.assertIn("b3nb0x_plc/meter/power", topics)
+        self.assertIn("b3nb0x_plc/meter/status", topics)
         disc = [t for t in topics if t.startswith("homeassistant/")]
         self.assertTrue(any("sensor" in t and "power" in t for t in disc),
                         f"no HA discovery: {disc}")
         power = next(p for t, p, _ in stub.published
-                     if t == "plcbridge/meter/power")
+                     if t == "b3nb0x_plc/meter/power")
         self.assertAlmostEqual(json.loads(power)["value"], 123.4, places=2)
 
 

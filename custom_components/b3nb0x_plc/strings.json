@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "B3nB0x-PLC",
+        "description": "Connects to the B3nB0x-PLC daemon over your existing MQTT broker.",
+        "data": {
+          "name": "Name",
+          "base_topic": "MQTT base topic"
+        },
+        "data_description": {
+          "base_topic": "Must match `mqtt.base_topic` in b3nb0x-plc.yaml (default: b3nb0x_plc)."
+        }
+      }
+    },
+    "error": {
+      "invalid_topic": "Topic must not be empty or contain + or #."
+    },
+    "abort": {
+      "already_configured": "This base topic is already set up."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "bridge": {
+        "name": "Bridge service"
+      }
+    },
+    "sensor": {
+      "plcs_online": {
+        "name": "PLCs online"
+      }
+    }
+  }
+}

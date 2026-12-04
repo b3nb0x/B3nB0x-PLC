@@ -4,7 +4,7 @@ import os
 import tempfile
 import unittest
 
-from plcbridge.project import (
+from b3nb0x_plc.project import (
     Project,
     ProjectDevice,
     ProgramBlock,
@@ -30,7 +30,7 @@ class TestProjectDevice(unittest.TestCase):
         self.assertEqual(dev.host, "192.168.1.1")
         self.assertTrue(dev.id)
 
-    def test_to_plcbridge_config_s7(self):
+    def test_to_b3nb0x_plc_config_s7(self):
         dev = ProjectDevice(
             name="PLC_1",
             type="s7",
@@ -38,23 +38,23 @@ class TestProjectDevice(unittest.TestCase):
             rack=0,
             slot=1,
         )
-        cfg = dev.to_plcbridge_config()
+        cfg = dev.to_b3nb0x_plc_config()
         self.assertEqual(cfg["name"], "PLC_1")
         self.assertEqual(cfg["type"], "s7")
         self.assertEqual(cfg["rack"], 0)
         self.assertEqual(cfg["slot"], 1)
 
-    def test_to_plcbridge_config_logo(self):
+    def test_to_b3nb0x_plc_config_logo(self):
         dev = ProjectDevice(
             name="LOGO_1",
             type="s7",
             host="192.168.1.10",
             logo_mode=True,
         )
-        cfg = dev.to_plcbridge_config()
+        cfg = dev.to_b3nb0x_plc_config()
         self.assertTrue(cfg["logo_mode"])
 
-    def test_to_plcbridge_config_modbus(self):
+    def test_to_b3nb0x_plc_config_modbus(self):
         dev = ProjectDevice(
             name="Modbus_1",
             type="modbus",
@@ -62,7 +62,7 @@ class TestProjectDevice(unittest.TestCase):
             port=502,
             unit_id=5,
         )
-        cfg = dev.to_plcbridge_config()
+        cfg = dev.to_b3nb0x_plc_config()
         self.assertEqual(cfg["unit_id"], 5)
 
     def test_serialization(self):
@@ -108,7 +108,7 @@ class TestVariable(unittest.TestCase):
         self.assertEqual(var.name, "Temperature")
         self.assertEqual(var.data_type, "REAL")
 
-    def test_to_plcbridge_register(self):
+    def test_to_b3nb0x_plc_register(self):
         var = Variable(
             name="Temp",
             data_type="REAL",
@@ -116,7 +116,7 @@ class TestVariable(unittest.TestCase):
             hatype="sensor",
             unit="°C",
         )
-        reg = var.to_plcbridge_register()
+        reg = var.to_b3nb0x_plc_register()
         self.assertEqual(reg["name"], "Temp")
         self.assertEqual(reg["kind"], "real")
         self.assertEqual(reg["unit"], "°C")
@@ -196,7 +196,7 @@ class TestProject(unittest.TestCase):
         self.assertEqual(len(loaded.blocks), 1)
         self.assertEqual(len(loaded.variables), 1)
 
-    def test_to_plcbridge_config(self):
+    def test_to_b3nb0x_plc_config(self):
         dev = ProjectDevice(name="PLC_1", type="s7", host="192.168.1.1")
         self.project.add_device(dev)
         
@@ -209,7 +209,7 @@ class TestProject(unittest.TestCase):
         )
         self.project.add_variable(var)
         
-        config = self.project.to_plcbridge_config()
+        config = self.project.to_b3nb0x_plc_config()
         self.assertIn("mqtt", config)
         self.assertIn("devices", config)
         self.assertEqual(len(config["devices"]), 1)

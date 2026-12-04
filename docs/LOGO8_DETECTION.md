@@ -137,7 +137,7 @@ LOGO! in RUN schalten (grüne LED)
 
 ---
 
-## 🔧 PLC-Bridge Integration
+## 🔧 B3nB0x-PLC Integration
 
 ### Erkennung in Online Diagnose:
 
@@ -152,7 +152,7 @@ LOGO! in RUN schalten (grüne LED)
 ### Daten auslesen (nach Konfiguration):
 
 ```python
-# In PLC-Bridge Online Diagnose
+# In B3nB0x-PLC Online Diagnose
 # Sobald Port 102 offen:
 
 # 1. Verbinden
@@ -203,4 +203,4 @@ read_variable("M1", address="V800.0")   # Merker M1
 - [ ] VM-Mapping konfiguriert
 - [ ] Programm übertragen
 - [ ] LOGO! in RUN (grüne LED)
-- [ ] Port 102 offen (mit PLC-Bridge testen)
+- [ ] Port 102 offen (mit B3nB0x-PLC testen)

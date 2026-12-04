@@ -1,7 +1,7 @@
 """Tests for the VM sniffer (logic only, no hardware)."""
 import unittest
 
-from plcbridge.sniff import yaml_snippet, VM_SIZE
+from b3nb0x_plc.sniff import yaml_snippet, VM_SIZE
 
 
 class TestSniffer(unittest.TestCase):

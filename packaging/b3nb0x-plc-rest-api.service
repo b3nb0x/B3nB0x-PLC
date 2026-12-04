@@ -1,0 +1,26 @@
+[Unit]
+Description=B3nB0x-PLC REST API Bridge
+Documentation=https://github.com/b3nb0x/B3nB0x-PLC
+After=network.target b3nb0x-plc.service
+Wants=network.target
+
+[Service]
+Type=simple
+User=b3nb0x-plc
+Group=b3nb0x-plc
+ExecStart=/usr/bin/b3nb0x-plc-rest-api --host 0.0.0.0 --port 8089
+Restart=always
+RestartSec=5
+
+# Security hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+
+# Environment
+Environment=PYTHONPATH=/usr/lib/b3nb0x-plc/python
+Environment=PYTHONUNBUFFERED=1
+
+[Install]
+WantedBy=multi-user.target

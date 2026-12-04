@@ -14,7 +14,7 @@ class TestHardwareConfig(unittest.TestCase):
     
     def test_import(self):
         """Test that hardware_config can be imported."""
-        from plcbridge.hardware_config import (
+        from b3nb0x_plc.hardware_config import (
             DEVICE_LIBRARY, DeviceTemplate, Rack, RackSlot,
             get_hardware_config_html, handle_hardware_api
         )
@@ -23,7 +23,7 @@ class TestHardwareConfig(unittest.TestCase):
     
     def test_device_library(self):
         """Test device library contents."""
-        from plcbridge.hardware_config import DEVICE_LIBRARY
+        from b3nb0x_plc.hardware_config import DEVICE_LIBRARY
         
         # Check we have various device types
         types = set(d.type for d in DEVICE_LIBRARY)
@@ -45,7 +45,7 @@ class TestHardwareConfig(unittest.TestCase):
     
     def test_rack(self):
         """Test rack configuration."""
-        from plcbridge.hardware_config import Rack, RackSlot, DeviceTemplate
+        from b3nb0x_plc.hardware_config import Rack, RackSlot, DeviceTemplate
         
         rack = Rack(rack_number=0, name="Test Rack", max_slots=4)
         self.assertEqual(len(rack.slots), 4)
@@ -72,7 +72,7 @@ class TestHardwareConfig(unittest.TestCase):
     
     def test_api_library(self):
         """Test hardware API library endpoint."""
-        from plcbridge.hardware_config import handle_hardware_api
+        from b3nb0x_plc.hardware_config import handle_hardware_api
         
         status, data = handle_hardware_api("/api/hardware/library", "GET", {})
         self.assertEqual(status, 200)
@@ -85,7 +85,7 @@ class TestLadEditor(unittest.TestCase):
     
     def test_import(self):
         """Test that lad_editor can be imported."""
-        from plcbridge.lad_editor import (
+        from b3nb0x_plc.lad_editor import (
             LadProgram, LadRung, LadElement, ElementType,
             ELEMENT_LIBRARY, get_lad_editor_html, handle_lad_api,
             generate_lad_svg
@@ -95,7 +95,7 @@ class TestLadEditor(unittest.TestCase):
     
     def test_lad_program(self):
         """Test LAD program creation."""
-        from plcbridge.lad_editor import LadProgram, LadRung, LadElement, ElementType
+        from b3nb0x_plc.lad_editor import LadProgram, LadRung, LadElement, ElementType
         
         prog = LadProgram(name="Test Program")
         rung = prog.add_rung()
@@ -117,7 +117,7 @@ class TestLadEditor(unittest.TestCase):
     
     def test_st_export(self):
         """Test ST export from LAD."""
-        from plcbridge.lad_editor import LadProgram, LadElement, ElementType
+        from b3nb0x_plc.lad_editor import LadProgram, LadElement, ElementType
         
         prog = LadProgram(name="TestExport")
         prog.variables = {"Motor": {"type": "BOOL"}}
@@ -134,7 +134,7 @@ class TestLadEditor(unittest.TestCase):
     
     def test_svg_generation(self):
         """Test SVG generation."""
-        from plcbridge.lad_editor import LadProgram, LadElement, ElementType, generate_lad_svg
+        from b3nb0x_plc.lad_editor import LadProgram, LadElement, ElementType, generate_lad_svg
         
         prog = LadProgram(name="SVG Test")
         rung = prog.add_rung()
@@ -150,7 +150,7 @@ class TestLadEditor(unittest.TestCase):
     
     def test_api_export_st(self):
         """Test ST export API."""
-        from plcbridge.lad_editor import handle_lad_api, LadProgram
+        from b3nb0x_plc.lad_editor import handle_lad_api, LadProgram
         
         prog = LadProgram(name="API Test")
         status, data = handle_lad_api("/api/lad/export-st", "POST", prog.to_dict())
@@ -164,7 +164,7 @@ class TestOnlineDiagnostics(unittest.TestCase):
     
     def test_import(self):
         """Test that online_diag can be imported."""
-        from plcbridge.online_diag import (
+        from b3nb0x_plc.online_diag import (
             OnlineDiagnostics, WatchTable, WatchVariable,
             DeviceStatus, ConnectionState, VariableState,
             get_online_diag_html, handle_online_api, get_diagnostics
@@ -173,7 +173,7 @@ class TestOnlineDiagnostics(unittest.TestCase):
     
     def test_watch_table(self):
         """Test watch table operations."""
-        from plcbridge.online_diag import WatchTable, WatchVariable, VariableState
+        from b3nb0x_plc.online_diag import WatchTable, WatchVariable, VariableState
         
         wt = WatchTable()
         
@@ -206,7 +206,7 @@ class TestOnlineDiagnostics(unittest.TestCase):
     
     def test_device_status(self):
         """Test device status management."""
-        from plcbridge.online_diag import OnlineDiagnostics, DeviceStatus, ConnectionState
+        from b3nb0x_plc.online_diag import OnlineDiagnostics, DeviceStatus, ConnectionState
         
         diag = OnlineDiagnostics()
         
@@ -234,7 +234,7 @@ class TestOnlineDiagnostics(unittest.TestCase):
     
     def test_monitoring(self):
         """Test monitoring start/stop."""
-        from plcbridge.online_diag import OnlineDiagnostics, DeviceStatus, ConnectionState, WatchVariable
+        from b3nb0x_plc.online_diag import OnlineDiagnostics, DeviceStatus, ConnectionState, WatchVariable
         
         diag = OnlineDiagnostics()
         
@@ -271,7 +271,7 @@ class TestOnlineDiagnostics(unittest.TestCase):
     
     def test_summary(self):
         """Test diagnostics summary."""
-        from plcbridge.online_diag import OnlineDiagnostics, DeviceStatus, ConnectionState
+        from b3nb0x_plc.online_diag import OnlineDiagnostics, DeviceStatus, ConnectionState
         
         diag = OnlineDiagnostics()
         diag.add_device(DeviceStatus(
@@ -290,9 +290,14 @@ class TestOnlineDiagnostics(unittest.TestCase):
     
     def test_api(self):
         """Test online diagnostics API."""
-        from plcbridge.online_diag import handle_online_api, get_diagnostics
+        from b3nb0x_plc.online_diag import handle_online_api, get_diagnostics
         
+        from b3nb0x_plc.online_diag import DeviceStatus, ConnectionState
         diag = get_diagnostics()
+        # the singleton's network scan finds nothing in CI/containers: register a device ourselves
+        diag.add_device(DeviceStatus(
+            device_id="api-test", device_name="API", host="1.1.1.1",
+            port=102, protocol="s7", state=ConnectionState.ONLINE))
         
         # Get watch table
         status, data = handle_online_api("/api/online/watch", "GET", {}, diag)
@@ -315,18 +320,18 @@ class TestIntegration(unittest.TestCase):
     
     def test_web_ui_routes(self):
         """Test that web_ui has all new routes."""
-        from plcbridge import web_ui
+        from b3nb0x_plc import web_ui
         # Check the handler has the methods
         self.assertTrue(hasattr(web_ui.WebUIHandler, 'do_GET'))
         self.assertTrue(hasattr(web_ui.WebUIHandler, 'do_POST'))
     
     def test_all_modules_importable(self):
         """Test that all new modules can be imported."""
-        from plcbridge import project
-        from plcbridge import project_ui
-        from plcbridge import hardware_config
-        from plcbridge import lad_editor
-        from plcbridge import online_diag
+        from b3nb0x_plc import project
+        from b3nb0x_plc import project_ui
+        from b3nb0x_plc import hardware_config
+        from b3nb0x_plc import lad_editor
+        from b3nb0x_plc import online_diag
         
         self.assertIsNotNone(project)
         self.assertIsNotNone(project_ui)

@@ -3,10 +3,10 @@ import os
 import tempfile
 import unittest
 
-from plcbridge.ha_import import (
+from b3nb0x_plc.ha_import import (
     parse_ha_modbus_config,
     import_ha_config,
-    convert_to_plcbridge_config,
+    convert_to_b3nb0x_plc_config,
     get_import_summary,
     HADevice,
 )
@@ -122,7 +122,7 @@ class TestHAImport(unittest.TestCase):
         """Test sensor to register conversion."""
         path = self._write_temp(CONTROLL_LOGO_SAMPLE, "test.yaml")
         devices = parse_ha_modbus_config(path)
-        config = convert_to_plcbridge_config(devices)
+        config = convert_to_b3nb0x_plc_config(devices)
 
         device = config["devices"][0]
         self.assertEqual(device["type"], "modbus")
@@ -144,7 +144,7 @@ class TestHAImport(unittest.TestCase):
         """Test binary sensor to register conversion."""
         path = self._write_temp(CONTROLL_LOGO_SAMPLE, "test.yaml")
         devices = parse_ha_modbus_config(path)
-        config = convert_to_plcbridge_config(devices)
+        config = convert_to_b3nb0x_plc_config(devices)
 
         device = config["devices"][0]
         binary_sensors = [r for r in device["registers"] if r["hatype"] == "binary_sensor"]
@@ -159,7 +159,7 @@ class TestHAImport(unittest.TestCase):
         """Test switch to register conversion."""
         path = self._write_temp(CONTROLL_LOGO_SAMPLE, "test.yaml")
         devices = parse_ha_modbus_config(path)
-        config = convert_to_plcbridge_config(devices)
+        config = convert_to_b3nb0x_plc_config(devices)
 
         device = config["devices"][0]
         switches = [r for r in device["registers"] if r["hatype"] == "switch"]
@@ -191,7 +191,7 @@ class TestHAImport(unittest.TestCase):
         """Test import summary generation."""
         path = self._write_temp(CONTROLL_LOGO_SAMPLE, "test.yaml")
         devices = parse_ha_modbus_config(path)
-        config = convert_to_plcbridge_config(devices)
+        config = convert_to_b3nb0x_plc_config(devices)
 
         summary = get_import_summary(config)
         self.assertIn("logo_1_haupthaus", summary)
@@ -202,7 +202,7 @@ class TestHAImport(unittest.TestCase):
         """Test LOGO! mode detection based on port 510."""
         path = self._write_temp(CONTROLL_LOGO_SAMPLE, "test.yaml")
         devices = parse_ha_modbus_config(path)
-        config = convert_to_plcbridge_config(devices)
+        config = convert_to_b3nb0x_plc_config(devices)
 
         # Port 510 should enable logo_mode
         self.assertTrue(config["devices"][0]["logo_mode"])
@@ -210,12 +210,12 @@ class TestHAImport(unittest.TestCase):
         # Standard port 502 should not
         path2 = self._write_temp(HA_MODBUS_SAMPLE, "test2.yaml")
         devices2 = parse_ha_modbus_config(path2)
-        config2 = convert_to_plcbridge_config(devices2)
+        config2 = convert_to_b3nb0x_plc_config(devices2)
         self.assertNotIn("logo_mode", config2["devices"][0])
 
     def test_data_type_mapping(self):
-        """Test HA data_type to PLC-Bridge kind mapping."""
-        from plcbridge.ha_import import DATA_TYPE_MAP
+        """Test HA data_type to B3nB0x-PLC kind mapping."""
+        from b3nb0x_plc.ha_import import DATA_TYPE_MAP
 
         self.assertEqual(DATA_TYPE_MAP["uint16"], "uint16")
         self.assertEqual(DATA_TYPE_MAP["int"], "int16")

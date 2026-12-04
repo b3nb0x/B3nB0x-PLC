@@ -1,0 +1,13 @@
+{
+  "domain": "b3nb0x_plc",
+  "name": "B3nB0x-PLC",
+  "codeowners": ["@b3nb0x"],
+  "config_flow": true,
+  "dependencies": ["mqtt"],
+  "documentation": "https://github.com/b3nb0x/B3nB0x-PLC",
+  "integration_type": "hub",
+  "iot_class": "local_push",
+  "issue_tracker": "https://github.com/b3nb0x/B3nB0x-PLC/issues",
+  "requirements": [],
+  "version": "2.0.0"
+}

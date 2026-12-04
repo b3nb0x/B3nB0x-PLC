@@ -6,14 +6,14 @@ class TestFBDeditor(unittest.TestCase):
     """Test FBD Editor."""
     
     def test_import(self):
-        from plcbridge.fbd_editor import (
+        from b3nb0x_plc.fbd_editor import (
             FBDProgram, FBDNetwork, FBDBlock, BlockType,
             BLOCK_LIBRARY, get_fbd_editor_html, handle_fbd_api
         )
         self.assertGreater(len(BLOCK_LIBRARY), 0)
     
     def test_fbd_program(self):
-        from plcbridge.fbd_editor import FBDProgram, FBDBlock, BlockType, BlockPin
+        from b3nb0x_plc.fbd_editor import FBDProgram, FBDBlock, BlockType, BlockPin
         
         prog = FBDProgram(name="Test FBD")
         net = prog.add_network()
@@ -30,7 +30,7 @@ class TestFBDeditor(unittest.TestCase):
         self.assertEqual(block.type, BlockType.AND)
     
     def test_st_export(self):
-        from plcbridge.fbd_editor import FBDProgram, FBDBlock, BlockType, BlockPin, FBDNetwork, FBDConnection
+        from b3nb0x_plc.fbd_editor import FBDProgram, FBDBlock, BlockType, BlockPin, FBDNetwork, FBDConnection
         
         prog = FBDProgram(name="TestExport")
         net = prog.add_network()
@@ -57,14 +57,14 @@ class TestSimulatorPro(unittest.TestCase):
     """Test Simulator Pro."""
     
     def test_import(self):
-        from plcbridge.simulator_pro import (
+        from b3nb0x_plc.simulator_pro import (
             PLCSimulatorPro, SimulatedPLC, PLCType,
             get_simulator, handle_simulator_api
         )
         self.assertIsNotNone(PLCSimulatorPro)
     
     def test_create_plc(self):
-        from plcbridge.simulator_pro import PLCSimulatorPro, PLCType
+        from b3nb0x_plc.simulator_pro import PLCSimulatorPro, PLCType
         
         sim = PLCSimulatorPro()
         plc = sim.create_plc("Test PLC", PLCType.S7_1500)
@@ -74,7 +74,7 @@ class TestSimulatorPro(unittest.TestCase):
         self.assertGreater(len(plc.channels), 0)
     
     def test_io_operations(self):
-        from plcbridge.simulator_pro import PLCSimulatorPro, PLCType
+        from b3nb0x_plc.simulator_pro import PLCSimulatorPro, PLCType
         
         sim = PLCSimulatorPro()
         plc = sim.create_plc("IO Test", PLCType.S7_1200)
@@ -88,7 +88,7 @@ class TestSimulatorPro(unittest.TestCase):
         self.assertTrue(ch.value)
     
     def test_start_stop(self):
-        from plcbridge.simulator_pro import PLCSimulatorPro, PLCType
+        from b3nb0x_plc.simulator_pro import PLCSimulatorPro, PLCType
         
         sim = PLCSimulatorPro()
         plc = sim.create_plc("Start Test", PLCType.LOGO)
@@ -108,14 +108,14 @@ class TestTraceRecord(unittest.TestCase):
     """Test Trace/Record system."""
     
     def test_import(self):
-        from plcbridge.trace_record import (
+        from b3nb0x_plc.trace_record import (
             TraceRecorder, TraceSession, TraceVariable,
             TriggerMode, get_recorder, handle_trace_api
         )
         self.assertIsNotNone(TraceRecorder)
     
     def test_create_session(self):
-        from plcbridge.trace_record import TraceRecorder, TraceVariable
+        from b3nb0x_plc.trace_record import TraceRecorder, TraceVariable
         
         recorder = TraceRecorder(db_path=":memory:")
         session = recorder.create_session("Test Recording", 100)
@@ -124,7 +124,7 @@ class TestTraceRecord(unittest.TestCase):
         self.assertEqual(session.sample_rate_ms, 100)
     
     def test_add_variable(self):
-        from plcbridge.trace_record import TraceRecorder, TraceVariable
+        from b3nb0x_plc.trace_record import TraceRecorder, TraceVariable
         
         recorder = TraceRecorder(db_path=":memory:")
         session = recorder.create_session("Test")
@@ -136,7 +136,7 @@ class TestTraceRecord(unittest.TestCase):
         self.assertEqual(len(session.variables), 1)
     
     def test_recording(self):
-        from plcbridge.trace_record import TraceRecorder, TraceVariable
+        from b3nb0x_plc.trace_record import TraceRecorder, TraceVariable
         
         recorder = TraceRecorder(db_path=":memory:")
         session = recorder.create_session("Record Test", 50)
@@ -164,7 +164,7 @@ class TestTraceRecord(unittest.TestCase):
         self.assertGreater(len(data), 0)
     
     def test_export(self):
-        from plcbridge.trace_record import TraceRecorder, TraceVariable
+        from b3nb0x_plc.trace_record import TraceRecorder, TraceVariable
         
         recorder = TraceRecorder(db_path=":memory:")
         session = recorder.create_session("Export Test")

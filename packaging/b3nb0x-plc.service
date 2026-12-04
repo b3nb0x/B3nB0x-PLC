@@ -1,0 +1,22 @@
+[Unit]
+Description=B3nB0x-PLC daemon (S7/Modbus to MQTT, Home Assistant discovery)
+Documentation=https://github.com/b3nb0x/B3nB0x-PLC
+After=network-online.target mosquitto.service
+Wants=network-online.target
+
+[Service]
+Type=simple
+ExecStart=/usr/bin/b3nb0x-plc --config /etc/b3nb0x-plc/b3nb0x-plc.yaml
+Restart=on-failure
+RestartSec=5
+User=b3nb0x-plc
+Group=b3nb0x-plc
+# hardening
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/var/lib/b3nb0x-plc
+
+[Install]
+WantedBy=multi-user.target
