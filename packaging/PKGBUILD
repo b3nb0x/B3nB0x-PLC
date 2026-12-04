@@ -22,5 +22,5 @@ package() {
   install -d "$pkgdir/usr/share/node-red/plcbridge"
   cp src/nodered/package.json "$pkgdir/usr/share/node-red/plcbridge/"
   install -d "$pkgdir/usr/share/hass-custom-components/plcbridge"
-  cp src/hass/custom_components/plcbridge/* "$pkgdir/usr/share/hass-custom-components/plcbridge/"
+  cp -r custom_components/plcbridge/. "$pkgdir/usr/share/hass-custom-components/plcbridge/"
 }

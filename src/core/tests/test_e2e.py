@@ -23,6 +23,13 @@ class StubMQTT:
 
     def publish(self, topic, payload=None, retain=False, qos=0):
         self.published.append((topic, payload, retain))
+        return self  # stands in for paho's MQTTMessageInfo
+
+    def wait_for_publish(self, timeout=None):
+        pass
+
+    def will_set(self, *a, **k):
+        pass
 
     def subscribe(self, topic, qos=0):
         self.subscribed.append(topic)

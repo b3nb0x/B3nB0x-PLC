@@ -119,7 +119,7 @@ install -m 644 src/nodered/nodes/* %{buildroot}%{_datadir}/node-red/plcbridge/no
 
 # Home Assistant custom component
 mkdir -p %{buildroot}%{_datadir}/hass-custom-components/plcbridge
-install -m 644 src/hass/custom_components/plcbridge/* %{buildroot}%{_datadir}/hass-custom-components/plcbridge/
+cp -r custom_components/plcbridge/. %{buildroot}%{_datadir}/hass-custom-components/plcbridge/
 
 # Documentation
 mkdir -p %{buildroot}%{_docdir}/plcbridge
