@@ -1016,6 +1016,10 @@ def get_dashboard_html(manager) -> str:
         # Quick links - ALL via Web Dashboard (port 8090)
         # No more external ports shown!
         links_html = ""
+        # built outside the f-string: backslashes in f-string expressions need Python >= 3.12
+        restart_html = ""
+        if m.enabled and m.id not in ('core', 'web-ui'):
+            restart_html = f'<button class="btn btn-secondary btn-sm" onclick="restartModule(\'{m.id}\')">🔄 Restart</button>'
         if m.url and m.enabled and m.id not in ("core", "web-ui"):
             # URL is a path on the Web Dashboard (e.g., /hmi, /engineering, /api/rest)
             links_html = f'<a href="{m.url}" target="_blank" class="btn btn-primary btn-sm">Open →</a>'
@@ -1051,7 +1055,7 @@ def get_dashboard_html(manager) -> str:
                      onclick="toggleModule('{m.id}', {str(m.enabled).lower()})" 
                      title="{'Disable' if m.enabled else 'Enable'} module">
                 </div>
-                {f'<button class="btn btn-secondary btn-sm" onclick="restartModule(\'{m.id}\')">🔄 Restart</button>' if m.enabled and m.id not in ('core', 'web-ui') else ''}
+                {restart_html}
                 {links_html}
             </div>
         </div>
