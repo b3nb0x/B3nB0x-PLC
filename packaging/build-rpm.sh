@@ -24,7 +24,7 @@ tar czf "$RPMBUILD/SOURCES/$TARBALL" \
   $NAME/src/eng/plcbridge_eng \
   $NAME/src/hmi \
   $NAME/src/nodered \
-  $NAME/src/hass \
+  $NAME/custom_components \
   $NAME/packaging/plcbridge.example.yaml \
   $NAME/packaging/plcbridge.service \
   $NAME/README.md \

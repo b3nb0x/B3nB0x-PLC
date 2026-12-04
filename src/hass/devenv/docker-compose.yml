@@ -1,0 +1,31 @@
+# Test environment: Home Assistant + Mosquitto + PLC-Bridge with the soft-PLC simulator.
+# Start from the repo root:  docker compose -f src/hass/devenv/docker-compose.yml up
+# Then open http://localhost:8123, add MQTT (host: mosquitto) and PLC-Bridge.
+services:
+  mosquitto:
+    image: eclipse-mosquitto:2
+    command: mosquitto -c /mosquitto-no-auth.conf
+    ports: ["1883:1883"]
+
+  homeassistant:
+    image: ghcr.io/home-assistant/home-assistant:stable
+    volumes:
+      - ha-config:/config
+      - ../../../custom_components/plcbridge:/config/custom_components/plcbridge:ro
+    ports: ["8123:8123"]
+    depends_on: [mosquitto]
+
+  bridge:
+    image: python:3.12-slim
+    working_dir: /app/src/core
+    environment: [PYTHONPATH=/app/src/core, PYTHONUNBUFFERED=1]
+    volumes:
+      - ../../..:/app:ro
+    command: >
+      sh -c "pip install -q pymodbus paho-mqtt PyYAML &&
+             (python -m plcbridge.sim --modbus-port 1502 &) &&
+             sleep 3 && python -c 'from plcbridge.daemon import run; run(\"/app/src/hass/devenv/plcbridge.yaml\")'"
+    depends_on: [mosquitto]
+
+volumes:
+  ha-config:

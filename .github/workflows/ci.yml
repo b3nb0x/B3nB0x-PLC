@@ -52,3 +52,19 @@ jobs:
           node-version: "22"
       - name: Syntax check nodes
         run: node --check src/nodered/nodes/plcbridge-in.js && node --check src/nodered/nodes/plcbridge-out.js
+
+  # Marketplace (ex-HACS) integration: official HA manifest/translation checks + HACS repo checks
+  hassfest:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: home-assistant/actions/hassfest@master
+
+  hacs:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: hacs/action@main
+        with:
+          category: integration
+          # icons ship locally in custom_components/plcbridge/brand (HA >= 2026.3), not in home-assistant/brands
+          ignore: brands

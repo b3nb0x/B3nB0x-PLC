@@ -38,6 +38,7 @@ class Daemon:
 
     def _poll_loop(self, dev: Device):
         driver = None
+        self.bridge.publish_device_discovery(dev)
         for reg in dev.registers:
             self.bridge.publish_discovery(dev, reg)
         while not self._stop.is_set():
@@ -96,9 +97,12 @@ class Daemon:
 
 
 def run(config_path: str):
+    run_config(Config.load(config_path))
+
+
+def run_config(cfg: Config):
     logging.basicConfig(level=logging.INFO,
                         format="%(asctime)s %(name)s %(levelname)s %(message)s")
-    cfg = Config.load(config_path)
     daemon = Daemon(cfg)
     daemon.start()
     try:

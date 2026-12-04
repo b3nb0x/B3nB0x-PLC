@@ -1,0 +1,35 @@
+{
+  "config": {
+    "step": {
+      "user": {
+        "title": "PLC-Bridge",
+        "description": "Verbindet sich über deinen vorhandenen MQTT-Broker mit dem PLC-Bridge-Dienst.",
+        "data": {
+          "name": "Name",
+          "base_topic": "MQTT-Basis-Topic"
+        },
+        "data_description": {
+          "base_topic": "Muss zu `mqtt.base_topic` in der plcbridge.yaml passen (Standard: plcbridge)."
+        }
+      }
+    },
+    "error": {
+      "invalid_topic": "Das Topic darf nicht leer sein und kein + oder # enthalten."
+    },
+    "abort": {
+      "already_configured": "Dieses Basis-Topic ist schon eingerichtet."
+    }
+  },
+  "entity": {
+    "binary_sensor": {
+      "bridge": {
+        "name": "Bridge-Dienst"
+      }
+    },
+    "sensor": {
+      "plcs_online": {
+        "name": "SPS online"
+      }
+    }
+  }
+}

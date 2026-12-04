@@ -46,7 +46,7 @@ EOF
 
     # home assistant
     install -d "$STAGE/usr/share/hass-custom-components/plcbridge"
-    cp src/hass/custom_components/plcbridge/* "$STAGE/usr/share/hass-custom-components/plcbridge/"
+    cp -r custom_components/plcbridge/. "$STAGE/usr/share/hass-custom-components/plcbridge/"
 
     DEPS="python3,python3-yaml,python3-paho-mqtt,python3-pymodbus,python3-snap7"
 

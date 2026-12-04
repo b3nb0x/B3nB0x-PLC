@@ -31,7 +31,7 @@ Node-RED-Paletten-Paket `node-red-contrib-plcbridge`:
 - `plcbridge-in` — abonniert ein Register, `msg.payload` = Wert
 - `plcbridge-out` — schreibt ein Register via `set`-Topic
 
-### plcbridge-hass (`src/hass/custom_components/plcbridge/`)
+### plcbridge-hass (`custom_components/plcbridge/`)
 Custom Component (HACS-fähig), Domain `plcbridge`. Die Discovery der eigentlichen
 Entitäten macht der Daemon selbst (MQTT Discovery), die Integration ergänzt
 Config-Flow und einen Status-Sensor (`plcbridge/+/status`).
