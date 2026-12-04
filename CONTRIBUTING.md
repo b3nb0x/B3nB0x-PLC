@@ -13,4 +13,4 @@ Schön, dass du helfen willst. Ein paar Dinge machen es für alle einfacher:
 4. **Commits** im Stil von [Conventional Commits](https://www.conventionalcommits.org/de/), z. B. `fix(hass): …` oder `feat(app): …`.
 5. **Kein Siemens-Code:** keine Firmware, keine TIA-Projektdateien, nichts aus proprietären Handbüchern. Siehe `docs/LEGAL.md`.
 
-Sicherheitslücken bitte nicht als Issue, sondern wie in [`SECURITY.md`](SECURITY.md) beschrieben melden.
+Es gilt unser [Verhaltenskodex](CODE_OF_CONDUCT.md). Sicherheitslücken bitte nicht als Issue, sondern wie in [`SECURITY.md`](SECURITY.md) beschrieben melden.
