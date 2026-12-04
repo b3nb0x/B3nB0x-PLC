@@ -1,0 +1,14 @@
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+  - package-ecosystem: pip
+    directory: /src/core
+    schedule:
+      interval: weekly
+  - package-ecosystem: docker
+    directory: /b3nb0x-plc-app
+    schedule:
+      interval: weekly
