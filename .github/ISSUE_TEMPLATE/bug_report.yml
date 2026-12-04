@@ -1,0 +1,52 @@
+name: Fehler melden
+description: Etwas funktioniert nicht wie erwartet
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Danke fürs Melden! Sicherheitslücken bitte **nicht** hier, sondern privat über Security → Report a vulnerability.
+  - type: dropdown
+    id: part
+    attributes:
+      label: Betroffener Teil
+      options:
+        - Bridge-Dienst (Linux-Paket / CLI)
+        - Home-Assistant-Integration (Marketplace)
+        - Home-Assistant-App
+        - Node-RED-Nodes
+        - Web-Dashboard / Engineering / HMI
+        - Sonstiges
+    validations:
+      required: true
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      placeholder: z. B. 2.0.0
+    validations:
+      required: true
+  - type: input
+    id: plc
+    attributes:
+      label: Steuerung
+      placeholder: z. B. LOGO! 8 (6ED1052-1MD08-0BA1), S7-1200, Modbus-TCP-Gerät, Simulator
+  - type: textarea
+    id: what
+    attributes:
+      label: Was ist passiert, und was hättest du erwartet?
+    validations:
+      required: true
+  - type: textarea
+    id: steps
+    attributes:
+      label: So lässt es sich nachstellen
+      placeholder: |
+        1. …
+        2. …
+  - type: textarea
+    id: logs
+    attributes:
+      label: Log-Ausgabe und Konfiguration
+      description: z. B. `journalctl -u b3nb0x-plc -n 100` oder das App-Log. Passwörter vorher entfernen!
+      render: shell
